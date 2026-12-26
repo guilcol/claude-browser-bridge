@@ -22,6 +22,7 @@ Design only as of 2026-12-25: no code, no `package.json`. Next: SPEC §14 step 1
 
 - No API key: strip `ANTHROPIC_API_KEY` from the session env
 - Claude gets only our page tools: `tools: []`, `settingSources: []`, bridge exits if init lists anything else
+- Same lockdown for the helper agent (SPEC §4). Main agent hears only filled/failed from `fill`, not the steps
 - Submit guard is bridge code, not a prompt. Only the user submits
 - Never read or fill password fields
 - Never invent facts. Demographic/disability/veteran/legal: explicit user answers only

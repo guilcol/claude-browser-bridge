@@ -14,8 +14,8 @@ The developer is the only user.
  
 - 2.1 Works on any page, with no site-specific code.
 - 2.2 Handles text, checkboxes, radios, dropdowns, dates, file uploads, iframes and multi-page forms.
-- 2.3 Acts one step at a time and re-reads the page after each action.
-- 2.4 Checks each value after filling. Retries once, then marks the field failed.
+- 2.3 Fills many fields at once, trying each the simple way first and checking its value.
+- 2.4 If a field fails, cleans up and hands it to a helper agent on a cheaper model, one field at a time. If the helper fails too, marks the field failed.
 - 2.5 Notices when a field it filled has changed.
 - 2.6 Leaves fields that already have a value unchanged unless the user says otherwise.
  

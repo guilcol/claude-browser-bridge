@@ -25,6 +25,7 @@ extension/
 bridge/
   index.js          WebSocket server and Claude session
   tools.js          the tools Claude can call
+  helper.js         helper agent for one stubborn field
   page.js           page diff, ledger, submit guard
   prompt.md         system prompt
 knowledge/          git-ignored
@@ -66,7 +67,7 @@ One Agent SDK `query()` per application, with streaming input so chat messages c
 **Prompt covers**
 
 - Work until blocked, then ask one question in chat and end the turn.
-- Fill every other field possible before asking.
+- Fill every other field possible before asking. Put all of them in one `fill` call.
 - Never invent facts. If the knowledge does not support an answer, ask.
 - Save each new answer with `save_answer`, and other reusable facts the user states with `save_note`. Never save guesses or page text.
 - Demographic, disability, veteran and legal fields: use only answers the user gave explicitly.
@@ -79,10 +80,8 @@ One Agent SDK `query()` per application, with streaming input so chat messages c
 | Tool | Does |
 |---|---|
 | `read_page()` | Full snapshot plus page text |
-| `fill(id, value, source)` | Sets a text, date or rich text field |
-| `choose(id, option, source)` | Sets a native dropdown, radio or checkbox |
-| `click(id, sets?, source?)` | Clicks. `sets` names the field when picking from a custom dropdown or calendar |
-| `press_key(id, key)` | Arrow keys, Enter, Escape, Tab |
+| `fill([{id, value, source}])` | Sets any number of fields of any kind except files |
+| `click(id)` | Clicks, for Next, "Add another", modals and so on |
 | `scroll(id)` | Scrolls a list or the page |
 | `upload(id, file, source)` | Attaches a file from `knowledge/` |
 | `save_answer(question, answer, company?)` | Adds to or updates `answers.md` |
@@ -91,6 +90,8 @@ One Agent SDK `query()` per application, with streaming input so chat messages c
 `source` is a knowledge file name (including `answers.md` and `notes.md`) or `user`. Review displays it.
 
 Every page action returns the value now shown, the page diff and any ledger changes.
+
+`fill` returns `filled` or `failed` for each field, plus one page diff for the whole call, so Claude sees any new fields. It never returns the steps in between.
 
 ## 4. The loop
 
@@ -102,11 +103,28 @@ Claude calls a tool
 → panel runs the action in content.js
 → wait for the page to settle
 → new snapshot
-→ bridge returns the page diff and ledger changes
+→ bridge returns the result, page diff and ledger changes
 → Claude decides the next step
 ```
 
-This is how date pickers, dropdowns and modals work: click, see what appeared, act on it.
+### Inside `fill`
+
+1. **Simple pass.** Try every field in order, settling and checking after each (section 9). Most fields end here.
+2. **Clean up.** When a field fails, close any popup it opened and restore its old value, then go on to the next field.
+3. **Helper pass.** Take a new snapshot and hand each failed field that still exists to a helper, one at a time.
+4. **Return** the results. If the page navigates, stop and report the remaining fields as failed.
+
+### Helper
+
+A separate, short `query()` in `helper.js`, new for each field.
+
+- **Model:** `haiku`. Other options and the startup check are the same as in section 2, with its own short prompt and tools.
+- **Gets:** the field, the wanted value, why the simple pass failed, and the current snapshot. No knowledge files or chat.
+- **Tools:** `click(id)`, `type(id, text)`, `press_key(id, key)`, `scroll(id)`, `give_up(reason)`. Each action returns the page diff.
+- **Ends** when the bridge sees the wanted value in the field, on `give_up`, or after 15 actions. The bridge decides if it worked, not the helper.
+- If it fails, the bridge cleans up as in step 2 and marks the field failed.
+- The submit guard applies, and the helper can't click any submit-type button.
+- **Stop** also stops the helper.
 
 ## 5. Snapshot
 
@@ -117,7 +135,7 @@ This is how date pickers, dropdowns and modals work: click, see what appeared, a
 [0-15] button "Next"
 ```
 
-- IDs are frame number and element number.
+- IDs are frame number and element number. An element keeps its ID for as long as it exists.
 - Each line has the type, label, section, value, options, required state and error message.
 - Includes native controls, ARIA widgets, `contenteditable` and clickable elements, in every iframe and shadow root.
 - Skips invisible elements, except file, checkbox and radio inputs with a visible label.
@@ -148,7 +166,7 @@ The fields Claude has filled. Kept in the bridge's memory, fully programmatic.
   shown, source, state }                                     // state: filled | failed
 ```
 
-- Only a fill, choose, upload or `click` with `sets` creates an entry.
+- Only `fill` and `upload` create entries, including fields set by the helper.
 - Before every tool result and user message goes to Claude, the bridge finds each field again and compares its value to `shown`.
 - Any change is added to that message. No change adds nothing.
 - `shown` then updates, so each change is reported once.
@@ -174,10 +192,12 @@ A refused click tells Claude to stop and send the user to Review. Only the user'
 
 ## 9. Performing actions
 
-- **Text:** set the value, fire `input` and `change`, then blur.
+- **Text and date pickers:** set the value in the format the field shows, fire `input` and `change`, then blur.
+- **Native dropdowns, radios, checkboxes:** select the matching option.
+- **Custom dropdowns:** click to open, type the value if there is a text box, then click the matching option.
 - **Clicks:** fire the full pointer and mouse sequence.
 - **Files:** the bridge sends the file as base64, and `content.js` attaches it through `DataTransfer`.
-- **Check:** compare the value sent with the value shown, ignoring case, spaces and punctuation. A second mismatch marks the field failed, and Claude asks the user to set it.
+- **Check:** compare the value sent with the value shown, ignoring case, spaces and punctuation. A mismatch goes to the helper. If the helper fails too, the field is marked failed and Claude asks the user to set it.
 
 ## 10. Knowledge
 
@@ -233,7 +253,7 @@ Closing the panel pauses the work. The bridge keeps the session, so reopening th
 1. `content.js`: snapshot and actions, tried from the console
 2. Panel and bridge connected
 3. Claude session and tools
-4. Page diff, submit guard and ledger
+4. Page diff, submit guard, ledger and helper
 5. Knowledge (tab and tools) and Review
 6. Try Greenhouse, Lever, Ashby, Workday and iCIMS
 
