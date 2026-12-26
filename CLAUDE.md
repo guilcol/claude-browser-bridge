@@ -4,9 +4,11 @@ Chrome extension + local Node bridge that fills job applications using Claude Co
 
 ## Status
 
-SPEC §14 step 1 done (2026-12-25): `extension/content.js`, tested on `test/form.html`, not yet on real job sites. Next: step 2, panel and bridge connected.
+SPEC §14 steps 1 and 2 done (2026-12-25): `content.js`, panel, and bridge connection. Not yet tried on real job sites. Next: step 3, Claude session and tools. It replaces the temporary chat commands in `bridge/index.js`.
 
-Test with `npm test` (headless Chrome, no packages; `CHROME` env var overrides the browser path). Update this section as steps land.
+Not built: select elements, Knowledge tab and Review (both step 5).
+
+Test with `npm test` (headless Chrome; `CHROME` env var overrides the browser path). Stop a running bridge first, the tests use its port. Update this section as steps land.
 
 ## Read first
 

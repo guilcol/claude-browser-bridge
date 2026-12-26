@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Job Application Agent</title>
+<style>
+:root{--bg:#f6f7f5;--card:#fff;--ink:#1c2420;--mute:#5d6862;--line:#d9deda;--acc:#17604a;--accink:#fff;--soft:#e3eee9;--warn:#8a5200;--warnbg:#fff1d9;--bad:#a52a22;--badbg:#fde8e5}
+@media(prefers-color-scheme:dark){:root{--bg:#151a18;--card:#1e2522;--ink:#e8edea;--mute:#a0aca6;--line:#343d39;--acc:#7fd0b3;--accink:#10201a;--soft:#25382f;--warn:#f3c57c;--warnbg:#3a2d16;--bad:#f3a59d;--badbg:#41211e}}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:6px 12px}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+header{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
+h1{font-size:15px;margin:0;overflow-wrap:anywhere}
+main{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+.mute{color:var(--mute);font-size:12.5px}
+#fields{display:flex;flex-wrap:wrap;gap:6px}
+.pill{border-radius:99px;padding:3px 11px;font-size:13px;background:var(--soft)}
+.pill.needs{background:var(--warnbg);color:var(--warn)}.pill.failed{background:var(--badbg);color:var(--bad)}
+#status{padding:10px 12px;border-radius:7px;background:var(--soft)}
+#status.block{background:var(--warnbg);color:var(--warn)}
+#chat{display:flex;flex-direction:column;gap:8px}
+.msg{max-width:88%;align-self:flex-start;padding:8px 11px;border-radius:8px;background:var(--card);border:1px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:var(--soft)}
+form{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:var(--card)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1 id="title"></h1><div class="mute" id="site"></div></div>
+    <button id="new" title="Start a new application on the current tab">New</button>
+  </header>
+  <div id="status" role="status"></div>
+  <div id="fields"></div>
+  <div id="chat" aria-live="polite"></div>
+</main>
+<form id="send">
+  <input id="text" aria-label="Message" placeholder="Message the agent" autocomplete="off">
+  <button class="main" id="go">Send</button>
+</form>
+<script src="panel.js"></script>
+</body>
+</html>

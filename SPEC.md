@@ -23,7 +23,8 @@ extension/
   panel.js          chat, pills, review, WebSocket, runs content.js
   content.js        snapshot and actions
 bridge/
-  index.js          WebSocket server and Claude session
+  index.js          starts everything, Claude session
+  server.js         WebSocket connection to the panel
   tools.js          the tools Claude can call
   helper.js         helper agent for one stubborn field
   page.js           page diff, ledger, submit guard
@@ -35,6 +36,8 @@ knowledge/          git-ignored
 test/
   form.html         practice application
   content.test.js   runs content.js on it in headless Chrome
+  extension.test.js the real extension with the real bridge connection
+  chrome.js         starts headless Chrome for the tests
 package.json
 ```
 
@@ -230,6 +233,7 @@ _2026-12-25, jobs.example.com_
 - **Pills:** filled ✓, needs input (required and empty while Claude waits) or failed.
 - **Select elements:** the user clicks elements on the page, and they are attached to the next message.
 - **Send** becomes **Stop** while Claude works.
+- **New** starts a new application on the current tab.
 - **Review** lists every filled value with its source, and has the Submit button.
 - **Knowledge tab:** drop files, add text, and a list of files, notes and saved answers with Delete on each.
 - Status shows "Bridge not running" when it cannot connect.
@@ -243,7 +247,14 @@ JSON on `ws://127.0.0.1:8787`.
 | Panel → bridge | `start`, `chat`, `stop`, `result`, `submit`, `add_knowledge`, `delete_knowledge` |
 | Bridge → panel | `action`, `say`, `status`, `fields`, `knowledge` |
 
-The bridge listens only on `127.0.0.1` and accepts only the extension's own origin, `chrome-extension://<id>`.
+- `start {fresh?}`: sent on connect. The bridge answers with `status`, including the current application and chat. `fresh` begins a new application.
+- `chat {text, tab}`: the first one ties the application to the tab in front.
+- `action {id, action}` → `result {id, result, tab}`. Actions are `content.js` messages such as `{do: 'fill', id: '0-12', value}`. A result is `{ok, reason?, ...}`. The bridge asks for snapshots with `{do: 'snapshot', text?}`.
+- `say {text, me}`, `status {working, text?}`, `fields {fields: [{name, state}]}`.
+
+IDs work only on the document that was last read. After a page change, actions with old IDs are refused.
+
+The bridge listens only on `127.0.0.1` and accepts only the extension's own origin, `chrome-extension://<id>`. The `key` in `manifest.json` keeps that ID fixed. One panel at a time: a second one replaces the first.
 
 Closing the panel pauses the work. The bridge keeps the session, so reopening the panel continues it. Restarting the bridge loses the session but not `answers.md`.
 

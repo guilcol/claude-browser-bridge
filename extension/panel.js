@@ -1,0 +1,178 @@
+// Side panel: chat, plus running content.js in the page for the bridge.
+const BRIDGE = 'ws://127.0.0.1:8787';
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+let ws = null, connected = false, working = false, statusText = '';
+let app = null;                  // { tabId, title, url } once an application has started
+let acting = false;              // an action is running, so a new tab is the page's doing
+const frameNumbers = new Map();  // Chrome's frame id -> our short number
+const documents = new Map();     // our number -> { frameId, documentId } at the last snapshot
+
+// ---------- the tab ----------
+
+const about = tab => ({ tabId: tab.id, title: tab.title || '', url: tab.url || '' });
+
+// The application's tab, or the one in front if none has started or it was closed.
+async function targetTab() {
+  if (app) try { return await chrome.tabs.get(app.tabId); } catch {}
+  return (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+}
+async function showTab() {
+  const tab = await targetTab();
+  $('title').textContent = tab?.title || 'No page';
+  try { $('site').textContent = new URL(tab.url).host; } catch { $('site').textContent = ''; }
+}
+async function waitLoaded(tabId) {
+  for (const end = Date.now() + 15000; Date.now() < end; await sleep(100)) {
+    if ((await chrome.tabs.get(tabId)).status === 'complete') return;
+  }
+}
+chrome.tabs.onActivated.addListener(showTab);
+chrome.tabs.onUpdated.addListener((id, change) => { if (change.title || change.url) showTab(); });
+chrome.tabs.onCreated.addListener(tab => {
+  if (acting && app && tab.openerTabId === app.tabId) { app.tabId = tab.id; showTab(); }
+});
+
+// ---------- running content.js ----------
+
+// Runs one message in every frame of `target`. Loads content.js first; it ignores a second load.
+async function inPage(target, message) {
+  await chrome.scripting.executeScript({ target, injectImmediately: true, files: ['content.js'] });
+  return chrome.scripting.executeScript({ target, injectImmediately: true, func: m => globalThis.jobAgent?.run(m), args: [message] });
+}
+
+function numberOf(frameId) {
+  if (!frameNumbers.has(frameId)) frameNumbers.set(frameId, frameId === 0 ? 0 : Math.max(0, ...frameNumbers.values()) + 1);
+  return frameNumbers.get(frameId);
+}
+
+async function snapshot(tabId, message) {
+  await waitLoaded(tabId);
+  const frames = (await inPage({ tabId, allFrames: true }, message)).filter(f => f.result?.items);
+  const main = frames.find(f => f.frameId === 0);
+  if (!main) throw Error('the page could not be read');
+  frames.sort((a, b) => numberOf(a.frameId) - numberOf(b.frameId));
+  documents.clear();
+  const page = { url: main.result.url, title: main.result.title, document: main.documentId, items: [], login: false, captcha: false };
+  const text = [];
+  for (const { frameId, documentId, result } of frames) {
+    const n = numberOf(frameId);
+    documents.set(n, { frameId, documentId });
+    for (const item of result.items) {
+      page.items.push({ ...item, id: `${n}-${item.id}`, frame: n, ...(item.optionIds && { optionIds: item.optionIds.map(o => `${n}-${o}`) }) });
+    }
+    page.login ||= result.login;
+    page.captcha ||= result.captcha;
+    if (result.text) text.push(result.text);
+  }
+  if (message.text) page.text = text.join('\n\n');
+  return page;
+}
+
+async function isLive(tabId, { frameId, documentId }) {
+  try {
+    const [now] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, injectImmediately: true, func: () => true });
+    return now.documentId === documentId;
+  } catch { return false; }
+}
+
+async function act(message) {
+  const { tabId } = app;
+  if (message.do === 'snapshot') {
+    try { return await snapshot(tabId, message); }
+    catch { await sleep(500); return snapshot(tabId, message); }  // it may have navigated halfway
+  }
+  const [frame, id] = message.id ? message.id.split('-').map(Number) : [0];
+  const doc = documents.get(frame);
+  if (!doc) return { ok: false, reason: 'element is gone' };
+  // Only the document we last read, so an old id can never hit something on a new page.
+  if (!await isLive(tabId, doc)) return { ok: false, reason: 'the page changed, read it again' };
+  let done = false;
+  const running = inPage({ tabId, documentIds: [doc.documentId] }, { ...message, ...(id && { id }) }).then(r => r[0]?.result, () => null);
+  // A page that navigates may be frozen by Chrome and never answer, so watch for that too.
+  const left = (async () => { while (!done && await isLive(tabId, doc)) await sleep(250); return null; })();
+  const result = await Promise.race([running, left]);
+  done = true;
+  if (app.tabId !== tabId) return { ok: true, newTab: true };
+  if (result) return result;
+  // No answer means the document went away under the action.
+  await waitLoaded(tabId);
+  await inPage({ tabId }, { do: 'settle' }).catch(() => {});
+  return ['click', 'press'].includes(message.do) ? { ok: true, navigated: true } : { ok: false, reason: 'the page changed' };
+}
+
+// ---------- the bridge ----------
+
+const send = message => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message)); };
+
+const handlers = {
+  async action({ id, action }) {
+    let result;
+    acting = true;
+    try {
+      if (!app) throw Error('no application has started');
+      await chrome.tabs.get(app.tabId).catch(() => { throw Error('the application tab is closed'); });
+      result = await act(action);
+    } catch (e) { result = { ok: false, reason: e.message }; }
+    acting = false;
+    const tab = app && await chrome.tabs.get(app.tabId).catch(() => null);
+    send({ type: 'result', id, result, ...(tab && { tab: about(tab) }) });
+  },
+  say({ text, me }) { addMessage(text, me); },
+  status(m) {
+    working = m.working;
+    statusText = m.text || '';
+    if ('app' in m) app = m.app;
+    if (m.chat) { $('chat').replaceChildren(); m.chat.forEach(c => addMessage(c.text, c.me)); }
+    render();
+    showTab();
+  },
+  fields({ fields }) {
+    const marks = { filled: '✓', needs: 'needs input', failed: 'failed' };
+    $('fields').replaceChildren(...fields.map(f => Object.assign(document.createElement('span'), { className: 'pill ' + f.state, textContent: `${f.name} ${marks[f.state]}` })));
+  },
+};
+
+function connect() {
+  ws = new WebSocket(BRIDGE);
+  ws.onopen = () => { connected = true; send({ type: 'start' }); render(); };
+  ws.onmessage = e => { const m = JSON.parse(e.data); handlers[m.type]?.(m); };
+  ws.onclose = e => {
+    connected = false; working = false;
+    statusText = e.code === 4000 ? 'Open in another window' : 'Bridge not running';
+    render();
+    if (e.code !== 4000) setTimeout(connect, 2000);
+  };
+}
+
+// ---------- the interface ----------
+
+function addMessage(text, me) {
+  const div = Object.assign(document.createElement('div'), { className: 'msg' + (me ? ' me' : ''), textContent: text });
+  $('chat').append(div);
+  div.scrollIntoView({ block: 'nearest' });
+}
+function render() {
+  $('status').textContent = statusText || (working ? 'Working…' : 'Ready');
+  $('status').className = connected ? '' : 'block';
+  $('go').textContent = working ? '■ Stop' : 'Send';
+  $('go').disabled = $('new').disabled = !connected;
+}
+$('send').onsubmit = async e => {
+  e.preventDefault();
+  if (!connected) return;
+  if (working) return send({ type: 'stop' });
+  const text = $('text').value.trim();
+  if (!text) return;
+  $('text').value = '';
+  const tab = await targetTab();
+  if (!tab) return;
+  app = about(tab);
+  send({ type: 'chat', text, tab: app });
+};
+$('new').onclick = () => { $('fields').replaceChildren(); send({ type: 'start', fresh: true }); };
+
+render();
+showTab();
+connect();

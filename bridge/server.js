@@ -1,0 +1,92 @@
+// The connection to the side panel: one panel at a time, one application at a time.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { WebSocketServer } from 'ws';
+
+// Chrome derives the extension's id from the key in its manifest.
+const { key } = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
+const extensionId = createHash('sha256').update(Buffer.from(key, 'base64')).digest('hex').slice(0, 32)
+  .replace(/./g, c => String.fromCharCode(97 + parseInt(c, 16)));
+export const ORIGIN = `chrome-extension://${extensionId}`;
+
+export class Panel {
+  app = null;       // { tabId, title, url }
+  chat = [];        // [{ text, me }], replayed when the panel reopens
+  working = false;
+  #socket = null;
+  #pending = new Map();
+  #lastId = 0;
+
+  // on: { chat(text), stop(), fresh(), closed() }
+  constructor(on, port = 8787) {
+    this.on = on;
+    this.server = new WebSocketServer({ host: '127.0.0.1', port, verifyClient: ({ origin }) => origin === ORIGIN });
+    this.server.on('connection', socket => this.#connect(socket));
+  }
+
+  #connect(socket) {
+    this.#drop();
+    this.#socket?.close(4000, 'replaced');
+    this.#socket = socket;
+    socket.on('error', () => {});
+    socket.on('message', data => { if (socket === this.#socket) this.#receive(JSON.parse(data)); });
+    socket.on('close', () => {
+      if (socket !== this.#socket) return;
+      this.#socket = null;
+      this.#drop();
+      this.on.closed?.();
+    });
+  }
+  #drop() {
+    for (const { reject } of this.#pending.values()) reject(Error('the panel was closed'));
+    this.#pending.clear();
+  }
+
+  #receive(m) {
+    if (m.type === 'start') {
+      if (m.fresh) { this.app = null; this.chat = []; this.on.fresh?.(); }
+      this.#send({ type: 'status', working: this.working, app: this.app, chat: this.chat });
+    } else if (m.type === 'chat') {
+      this.app = m.tab;
+      this.say(m.text, true);
+      this.on.chat?.(m.text);
+    } else if (m.type === 'stop') {
+      this.on.stop?.();
+    } else if (m.type === 'result') {
+      const waiting = this.#pending.get(m.id);
+      this.#pending.delete(m.id);
+      if (waiting && m.tab) this.app = m.tab;
+      waiting?.resolve(m.result);
+    }
+  }
+  #send(message) { this.#socket?.send(JSON.stringify(message)); }
+
+  say(text, me = false) { this.chat.push({ text, me }); this.#send({ type: 'say', text, me }); }
+  status(working, text) { this.working = working; this.#send({ type: 'status', working, text }); }
+  fields(fields) { this.#send({ type: 'fields', fields }); }
+
+  // Runs one content.js action, e.g. { do: 'fill', id: '0-12', value: 'x' }.
+  // Resolves to its result, { ok, reason?, ... }. Rejects only if the panel is gone or silent.
+  act(action, ms = 60000) {
+    if (!this.#socket) return Promise.reject(Error('the panel is not open'));
+    const id = ++this.#lastId;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { this.#pending.delete(id); reject(Error('the page did not answer')); }, ms);
+      this.#pending.set(id, {
+        resolve: r => { clearTimeout(timer); resolve(r); },
+        reject: e => { clearTimeout(timer); reject(e); },
+      });
+      this.#send({ type: 'action', id, action });
+    });
+  }
+  async snapshot(text = false) {
+    const page = await this.act({ do: 'snapshot', text });
+    if (!page?.items) throw Error(page?.reason || 'the page could not be read');
+    return page;
+  }
+
+  close() {
+    this.#socket?.terminate();
+    return new Promise(r => this.server.close(r));
+  }
+}

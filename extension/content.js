@@ -258,11 +258,17 @@
     const seenRadios = new Set();
     let heading = '';
     if (innerWidth < 2 || innerHeight < 2 || !document.body) return page;
-    if (window !== top && CAPTCHA.test(location.href)) { page.captcha = innerHeight > 65; return page; }
+    if (window !== top && CAPTCHA.test(location.href)) return page;
 
     (function walk(el) {
       if (['script', 'style', 'noscript', 'template', 'svg', 'head'].includes(el.localName)) return;
       if (/^h[1-6]$/.test(el.localName) || role(el) === 'heading') { if (visible(el)) heading = textOf(el) || heading; }
+      if (el.localName === 'iframe') {
+        // Many pages carry an invisible CAPTCHA, so only a frame the user can see counts.
+        const r = el.getBoundingClientRect();
+        if (CAPTCHA.test(el.src) && visible(el) && r.height > 65 && r.bottom + scrollY > 0 && r.right + scrollX > 0) page.captcha = true;
+        return;
+      }
       const kind = kindOf(el);
       let leaf = false;
       if (kind === 'password') { if (visible(el)) page.login = true; }

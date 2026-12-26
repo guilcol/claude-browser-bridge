@@ -2,6 +2,11 @@
   "name": "ai-job-application-autofill",
   "private": true,
   "scripts": {
-    "test": "node --test test/content.test.js"
+    "test": "node --test \"test/*.test.js\"",
+    "start": "node bridge/index.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "ws": "^8.23.4"
   }
 }

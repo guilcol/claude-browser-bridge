@@ -1,69 +1,34 @@
 // Runs content.js against form.html in headless Chrome, in an isolated world like the extension's.
 // npm test. Set CHROME to use another browser binary.
-const { test, before, after, beforeEach } = require('node:test');
-const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
-const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { pathToFileURL } = require('node:url');
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { launch, until } from './chrome.js';
 
-const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const SOURCE = fs.readFileSync(path.join(__dirname, '../extension/content.js'), 'utf8');
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'job-agent-'));
-let chrome, ws, session, context, main, snap;
-let n = 0;
-const waiting = new Map();
+const SOURCE = readFileSync(new URL('../extension/content.js', import.meta.url), 'utf8');
+let chrome, tab, context, main, snap;
 
-const send = (method, params = {}) => new Promise((resolve, reject) => {
-  waiting.set(++n, { resolve, reject });
-  ws.send(JSON.stringify({ id: n, method, params, sessionId: session }));
-});
-async function evaluate(expression, contextId) {
-  const r = await send('Runtime.evaluate', { expression, contextId, awaitPromise: true, returnByValue: true });
-  if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-  return r.result.value;
-}
-const page = code => evaluate(code);
-const run = (message, ctx = context) => evaluate(`jobAgent.run(${JSON.stringify(message)})`, ctx);
+const page = code => tab.evaluate(code);
+const run = (message, ctx = context) => tab.evaluate(`jobAgent.run(${JSON.stringify(message)})`, ctx);
 const look = async () => (snap = await run({ do: 'snapshot' }));
 const get = label => snap.items.find(i => i.label === label);
 const fill = async (label, value) => { await look(); return run({ do: 'fill', id: get(label).id, value }); };
 async function inject(frameId) {
-  const { executionContextId } = await send('Page.createIsolatedWorld', { frameId, worldName: 'agent' });
-  await evaluate(SOURCE, executionContextId);
+  const { executionContextId } = await tab.send('Page.createIsolatedWorld', { frameId, worldName: 'agent' });
+  await tab.evaluate(SOURCE, executionContextId);
   return executionContextId;
 }
 
 before(async () => {
-  chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--user-data-dir=' + profile, 'about:blank']);
-  const url = await new Promise((resolve, reject) => {
-    let log = '';
-    chrome.on('error', reject);
-    chrome.stderr.on('data', d => { log += d; const m = log.match(/ws:\/\/\S+/); if (m) resolve(m[0]); });
-  });
-  ws = new WebSocket(url);
-  await new Promise(r => { ws.onopen = r; });
-  ws.onmessage = e => {
-    const m = JSON.parse(e.data), w = waiting.get(m.id);
-    if (!w) return;
-    waiting.delete(m.id);
-    m.error ? w.reject(Error(m.error.message)) : w.resolve(m.result);
-  };
-  const { targetInfos } = await send('Target.getTargets');
-  const { sessionId } = await send('Target.attachToTarget', { targetId: targetInfos.find(t => t.type === 'page').targetId, flatten: true });
-  session = sessionId;
-  await send('Page.enable');
+  chrome = await launch();
+  tab = await chrome.attach((await until(async () => (await chrome.targets()).find(t => t.type === 'page'), 'a tab')).targetId);
+  await tab.send('Page.enable');
 });
-after(async () => {
-  session = undefined;
-  await send('Browser.close').catch(() => {});
-  await new Promise(r => chrome.exitCode === null ? chrome.once('exit', r) : r());
-  ws.close();
-  try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
-});
+after(() => chrome.close());
 beforeEach(async () => {
-  await send('Page.navigate', { url: pathToFileURL(path.join(__dirname, 'form.html')).href });
-  for (let i = 0; i < 50 && !(await page('document.readyState === "complete" && !!window.customElements?.get("shadow-field")').catch(() => false)); i++) await new Promise(r => setTimeout(r, 50));
-  main = (await send('Page.getFrameTree')).frameTree;
+  await tab.send('Page.navigate', { url: new URL('form.html', import.meta.url).href });
+  await until(() => page('document.readyState === "complete" && !!customElements.get("shadow-field")'), 'the form');
+  main = (await tab.send('Page.getFrameTree')).frameTree;
   context = await inject(main.frame.id);
   await look();
 });
