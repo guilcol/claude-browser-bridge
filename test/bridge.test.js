@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Knowledge } from '../bridge/knowledge.js';
+import { Log } from '../bridge/log.js';
 import { refusal } from '../bridge/page.js';
 import { createTools } from '../bridge/tools.js';
 
@@ -49,6 +50,19 @@ test('reads files as text and only uploads from the folder', async t => {
   assert.deepEqual(unreadable, ['broken.docx']);
   assert.equal(k.upload('resume.pdf').type, 'application/pdf');
   assert.throws(() => k.upload('../package.json'), /no file/);
+});
+
+test('one log per application, oldest deleted', t => {
+  const dir = temp(t), log = new Log(dir);
+  for (let i = 10; i < 32; i++) fs.writeFileSync(path.join(dir, `2020-01-${i}_00-00-00_x.log`), '');
+  fs.writeFileSync(path.join(dir, 'mine.txt'), '');
+  log.write('user', 'fill this out', 'jobs.example.com:80');
+  log.write('result', 'one\ntwo');
+  const files = fs.readdirSync(dir).sort();
+  assert.equal(files.length, 21);  // 20 logs and mine.txt
+  assert.ok(files.includes('mine.txt') && !files.includes('2020-01-12_00-00-00_x.log') && files.includes('2020-01-13_00-00-00_x.log'));
+  const name = files.find(f => f.endsWith('_jobs.example.com_80.log'));
+  assert.match(fs.readFileSync(path.join(dir, name), 'utf8'), /^\d\d:\d\d:\d\d user   fill this out\n\d\d:\d\d:\d\d result one\n +two\n$/);
 });
 
 test('tools report failures, check sources, refuse submit and stop', async t => {

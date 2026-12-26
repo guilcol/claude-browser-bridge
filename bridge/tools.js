@@ -7,13 +7,19 @@ const MAX_TEXT = 30000;
 
 // state: { stopped, stops, filled }. stopped holds until the user's next message, stops counts every Stop,
 // filled means a field has been set.
-export function createTools(panel, knowledge, state) {
+export function createTools(panel, knowledge, state, log = () => {}) {
   const reply = text => ({ content: [{ type: 'text', text }] });
   const define = (name, description, schema, run) => tool(name, description, schema, async args => {
+    log('tool', `${name} ${JSON.stringify(args)}`);
     try {
       if (state.stopped) throw Error('stopped by the user');
-      return reply(await run(args));
-    } catch (e) { return { ...reply(`Error: ${e.message}`), isError: true }; }
+      const text = await run(args);
+      log('result', text);
+      return reply(text);
+    } catch (e) {
+      log('result', `Error: ${e.message}`);
+      return { ...reply(`Error: ${e.message}`), isError: true };
+    }
   });
 
   const id = z.string().regex(/^\d+-\d+$/).describe('Element ID, e.g. "0-12"');

@@ -8,6 +8,8 @@ SPEC §14 steps 1 to 3 done (2026-12-25): Claude fills `test/form.html` and asks
 
 Test with `npm test` (headless Chrome; `CHROME` env var overrides the browser path). Stop a running bridge first, the tests use its port. The tests don't call Claude. For a live run, set `KNOWLEDGE_DIR` to a folder with made-up files. Update this section as steps land.
 
+When a run goes wrong, read the newest file in `logs/`. It holds personal data, so never copy it into the repo.
+
 ## Read first
 
 - `REQUIREMENTS.md`: what, scope (§8), done criteria (§9)

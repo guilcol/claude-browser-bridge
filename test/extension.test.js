@@ -10,7 +10,7 @@ import { launch, until } from './chrome.js';
 import { Panel, ORIGIN } from '../bridge/server.js';
 import { format } from '../bridge/page.js';
 
-const chats = [];
+const chats = [], logged = [];
 let chrome, site, base, bridge, form, panelTab, page;
 
 const look = async () => (page = await bridge.snapshot(true));
@@ -41,7 +41,7 @@ before(async () => {
   });
   await new Promise(r => site.listen(0, r));
   base = `http://127.0.0.1:${site.address().port}`;
-  bridge = new Panel({ chat: text => chats.push(text), stop: () => chats.push('(stop)') });
+  bridge = new Panel({ chat: text => chats.push(text), stop: () => chats.push('(stop)'), log: (kind, text) => logged.push(`${kind} ${text}`) });
   await new Promise((resolve, reject) => { bridge.server.once('listening', resolve); bridge.server.once('error', reject); });
   chrome = await launch();
   const { id } = await chrome.send('Extensions.loadUnpacked', { path: fileURLToPath(new URL('../extension', import.meta.url)) });
@@ -76,6 +76,7 @@ test('fills the main page and an iframe', async () => {
   assert.equal((await bridge.act({ do: 'fill', id: get('Degree').id, value: 'PhD' })).ok, true);
   assert.equal((await bridge.act({ do: 'fill', id: get('LinkedIn').id, value: 'in/sam' })).ok, true);
   assert.equal(await form.evaluate('document.getElementById("name").value'), 'Sam Rivera');
+  assert.ok(logged.some(l => /^page fill 0-\d+ "Full name" = "Sam Rivera" → ok, shows "Sam Rivera" \(\d+ ms\)$/.test(l)), logged.join('\n'));
   await look();
   assert.equal(get('Degree').value, 'PhD');
   assert.equal(get('LinkedIn').value, 'in/sam');

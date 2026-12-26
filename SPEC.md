@@ -29,6 +29,7 @@ bridge/
   knowledge.js      reads knowledge files, saves answers and notes
   helper.js         helper agent for one stubborn field
   page.js           page diff, ledger, submit guard
+  log.js            one log per application
   prompt.md         system prompt
 knowledge/          git-ignored
   resume.pdf        any PDF, DOCX, TXT or MD
@@ -211,6 +212,7 @@ A refused click tells Claude to stop and send the user to Review. Only the user'
 ## 9. Performing actions
 
 - **Text and date pickers:** set the value in the format the field shows, fire `input` and `change`, then blur.
+- **Dates with no format shown:** try `MM/DD/YYYY`, then `January 2, 2027`, then the date as sent, until one sticks.
 - **Native dropdowns, radios, checkboxes:** select the matching option.
 - **Custom dropdowns:** click to open, type the value if there is a text box, then click the matching option.
 - **Matching options:** exact text first, then text that starts the same. If no option or several fit, the field fails and goes to the helper.
@@ -274,6 +276,8 @@ Closing the panel pauses the work. The bridge keeps the session, so reopening th
 | Subscription limit reached | Claude Code's own message |
 | Login form or CAPTCHA | Claude asks the user to handle it |
 | Page unreachable | Retry once, then report |
+
+**Log:** `bridge/log.js` writes one text file per application to `logs/`, git-ignored. It has the chat, every tool call with its values and sources, what Claude got back, every page action with its result and time, Stop, and errors. Files are logged by name only. The last 20 are kept.
 
 ## 14. Build order
 

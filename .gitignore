@@ -2,3 +2,4 @@ node_modules/
 knowledge/
 .env
 .claude/settings.local.json
+logs/

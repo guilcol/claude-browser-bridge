@@ -330,6 +330,12 @@
     return day && DATE_HINT.test(el.placeholder) ? formatDate(day, el.placeholder) : String(value);
   }
 
+  // Many date pickers show no format and drop anything they can't read, so there are a few to try.
+  function dateTries(el, kind, value) {
+    if (kind !== 'text' || el.localName !== 'input' || !/^\d{4}-\d\d-\d\d$/.test(value)) return [];
+    return [formatDate(value, 'mm/dd/yyyy'), formatDate(value, 'mmmm d, yyyy'), value].filter(t => !(el.maxLength > 0 && t.length > el.maxLength));
+  }
+
   const wantsOn = (value, label) => {
     if (typeof value === 'boolean') return value;
     const v = norm(value);
@@ -352,6 +358,8 @@
     }
     if (['dropdown', 'combobox', 'radio'].includes(item.kind)) return startsWord(words(now), words(want));
     if (item.kind === 'text') {
+      const dates = dateTries(el, 'text', want);
+      if (dates.length) return dates.some(d => norm(d) === norm(now)) || iso(now) === want;
       const number = s => /^[^\p{L}]*$/u.test(s) ? s.replace(/\.0+$/, '').replace(/\D/g, '') : '';
       const a = number(now), b = number(want);
       if (a && a === b) return true;
@@ -535,13 +543,22 @@
     if (matches(item, el, value)) return { ok: true, shown: item.value };
 
     const { known } = before.get(id);
-    let reason = '';
+    let reason = '', typedDate = false;
     if (kind === 'text' || kind === 'date' || kind === 'richtext') {
       const text = kind === 'date' && value ? dateFor(el, value) : String(value ?? '');
       if (el.readOnly) reason = 'read-only, needs its popup';
       else if (el.maxLength > 0 && text.length > el.maxLength) reason = `too long, the limit is ${el.maxLength} characters`;
       else if (kind === 'date' && value && !text) reason = 'date not understood, use YYYY-MM-DD';
-      else setText(el, text);
+      else {
+        const tries = dateTries(el, kind, text);
+        if (!tries.length) setText(el, text);
+        for (const t of tries) {
+          setText(el, t);
+          await settle();
+          if (!el.isConnected || matches(read(el, kind), el, value)) break;
+        }
+        typedDate = tries.length > 0;
+      }
     } else if (kind === 'dropdown') {
       const options = [...el.options], i = value ? pick(options.map(o => o.text), value) : options.findIndex(o => o.value === '');
       if (i < 0 || options[i].disabled) reason = 'no single option matches';
@@ -561,7 +578,7 @@
     } else reason = value ? await pickFromPopup(el, known, value) : 'cannot be cleared the simple way';
 
     await settle();
-    if (!reason && el.isConnected && ['date', 'combobox'].includes(kind)) { await closePopups(el, known); await settle(); }
+    if (!reason && el.isConnected && (typedDate || ['date', 'combobox'].includes(kind))) { await closePopups(el, known); await settle(); }
     return check({ id, value }, reason);
   }
 

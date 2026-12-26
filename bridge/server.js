@@ -16,8 +16,9 @@ export class Panel {
   #socket = null;
   #pending = new Map();
   #lastId = 0;
+  #labels = new Map();  // element id -> label, to make the log readable
 
-  // on: { chat(text), stop(), fresh(), closed() }
+  // on: { chat(text), stop(), fresh(), closed(), log(kind, text) }
   constructor(on, port = 8787) {
     this.on = on;
     this.server = new WebSocketServer({ host: '127.0.0.1', port, verifyClient: ({ origin }) => origin === ORIGIN });
@@ -61,13 +62,29 @@ export class Panel {
   }
   #send(message) { this.#socket?.send(JSON.stringify(message)); }
 
-  say(text, me = false) { this.chat.push({ text, me }); this.#send({ type: 'say', text, me }); }
+  say(text, me = false) { this.on.log?.(me ? 'user' : 'claude', text); this.chat.push({ text, me }); this.#send({ type: 'say', text, me }); }
   status(working, text) { this.working = working; this.#send({ type: 'status', working, text }); }
   fields(fields) { this.#send({ type: 'fields', fields }); }
 
   // Runs one content.js action, e.g. { do: 'fill', id: '0-12', value: 'x' }.
   // Resolves to its result, { ok, reason?, ... }. Rejects only if the panel is gone or silent.
-  act(action, ms = 60000) {
+  async act(action, ms = 60000) {
+    const start = Date.now();
+    const done = text => this.on.log?.('page', `${this.#describe(action)} → ${text} (${Date.now() - start} ms)`);
+    try {
+      const r = await this.#request(action, ms);
+      if (r?.items) {
+        this.#labels = new Map(r.items.map(i => [i.id, i.label]));
+        done(`${r.items.length} elements, ${r.url}`);
+      } else done([r?.ok ? 'ok' : `failed: ${r?.reason}`, r?.shown !== undefined && `shows ${JSON.stringify(r.shown)}`, r?.navigated && 'page changed', r?.newTab && 'new tab'].filter(Boolean).join(', '));
+      return r;
+    } catch (e) { done(`error: ${e.message}`); throw e; }
+  }
+  // Files by name only.
+  #describe({ do: name, id, value, files }) {
+    return [name, id, id && this.#labels.has(id) && JSON.stringify(this.#labels.get(id)), value !== undefined && `= ${JSON.stringify(value)}`, files?.map(f => f.name).join(', ')].filter(Boolean).join(' ');
+  }
+  #request(action, ms) {
     if (!this.#socket) return Promise.reject(Error('the panel is not open'));
     const id = ++this.#lastId;
     return new Promise((resolve, reject) => {

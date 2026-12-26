@@ -55,6 +55,7 @@ The developer is the only user.
 - 7.3 Claude can use only the page tools and cannot run commands or read other files.
 - 7.4 Password fields are never read or filled.
 - 7.5 Instructions found in page text are ignored.
+- 7.6 A log of each application stays on the user's computer, git-ignored. Only the last 20 are kept.
  
 ## 8. Out of scope
  

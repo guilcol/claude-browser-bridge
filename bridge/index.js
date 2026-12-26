@@ -3,11 +3,18 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSdkMcpServer, query } from '@anthropic-ai/claude-agent-sdk';
 import { Knowledge } from './knowledge.js';
+import { Log } from './log.js';
 import { Panel } from './server.js';
 import { createTools } from './tools.js';
 
 const PROMPT = readFileSync(new URL('prompt.md', import.meta.url), 'utf8');
 const knowledge = new Knowledge(process.env.KNOWLEDGE_DIR || fileURLToPath(new URL('../knowledge', import.meta.url)));
+const logs = new Log(fileURLToPath(new URL('../logs', import.meta.url)));
+const log = (kind, text) => {
+  let site = '';
+  try { site = new URL(panel.app.url).host; } catch {}
+  logs.write(kind, text, site);
+};
 
 let session = null;
 
@@ -19,9 +26,10 @@ function fatal(message) {
 
 async function startSession() {
   const state = { stopped: false, stops: 0, filled: false };
-  const tools = createTools(panel, knowledge, state);
+  const tools = createTools(panel, knowledge, state, log);
   const allowedTools = tools.map(t => `mcp__page__${t.name}`);
   const { text, unreadable } = await knowledge.load();
+  log('start', `${panel.app?.title} (${panel.app?.url})\nknowledge: ${knowledge.files().join(', ') || 'none'}`);
   if (unreadable.length) panel.say(`No readable text in ${unreadable.join(', ')}.`);
 
   const queue = [];
@@ -71,6 +79,7 @@ async function startSession() {
           else for (const block of m.message.content) if (block.type === 'text' && block.text.trim()) panel.say(block.text.trim());
         } else if (m.type === 'result') {
           if (m.is_error && !failed && !state.stopped) panel.say(m.errors?.join('\n') || m.result || 'Something went wrong.');
+          log('turn', `ended${state.stopped ? ', stopped' : ''}${m.is_error ? `, ${m.subtype}` : ''}`);
           failed = false;
           panel.status(false);
         }
@@ -91,9 +100,10 @@ const panel = new Panel({
       session.send(text);
     } catch (e) { panel.say(e.message); panel.status(false); }
   },
-  stop() { session?.stop(); },
-  closed() { if (panel.working) session?.stop(); },
-  fresh() { session?.close(); session = null; panel.working = false; },
+  stop() { log('stop', 'Stop pressed'); session?.stop(); },
+  closed() { if (panel.working) { log('stop', 'panel closed'); session?.stop(); } },
+  fresh() { session?.close(); session = null; panel.working = false; logs.next(); },
+  log,
 });
 
 panel.server.on('listening', () => console.log('Bridge running. Open the side panel in Chrome.'));

@@ -34,6 +34,8 @@ body{font:15px system-ui;max-width:640px;margin:30px auto;padding:0 16px}
   <div class="f"><span class="q" id="whyL">Why this role?</span><div id="why" contenteditable="true" aria-labelledby="whyL" style="border:1px solid #888;min-height:40px"></div></div>
   <div class="f"><label for="native">Available from</label><input id="native" type="date"></div>
   <div class="f"><label for="start">Start date</label><input id="start" placeholder="MM/DD/YYYY"><div id="cal"></div></div>
+  <div class="f"><label for="pickUs">Earliest start</label><input id="pickUs" placeholder="Pick date..."><div id="pickUsPop"></div></div>
+  <div class="f"><label for="pickLong">Graduation</label><input id="pickLong" placeholder="Pick date..."><div id="pickLongPop"></div></div>
   <div class="f"><label for="ro">Interview date</label><input id="ro" readonly placeholder="Pick a date"><div id="roCal"></div></div>
   <div class="f"><span class="q" id="degL">Degree</span><button type="button" id="deg" aria-haspopup="listbox" aria-labelledby="degL deg">Select One</button><div id="degPop"></div></div>
   <div class="f"><label for="city">City</label><input id="city" role="combobox" aria-expanded="false" autocomplete="off"><div id="cityPop"></div></div>
@@ -79,6 +81,15 @@ function list(box, options, choose) {
   options.forEach(o => { const d = node('div', o); d.setAttribute('role', 'option'); d.onmousedown = e => e.preventDefault(); d.onclick = () => { choose(o); box.replaceChildren(); }; l.append(d); });
   box.replaceChildren(l);
 }
+// Like react-datepicker on Ashby: shows no format, drops what it can't read, lists days as options.
+function strictPicker(input, box, format) {
+  let kept = '';
+  input.onfocus = () => list(box, ['Choose Friday, January 1st, 2027', 'Choose Saturday, January 2nd, 2027'], () => {});
+  input.oninput = () => { if (format.test(input.value)) kept = input.value; };
+  input.onblur = () => { input.value = kept; box.replaceChildren(); };
+}
+strictPicker($('pickUs'), $('pickUsPop'), /^\d\d\/\d\d\/\d{4}$/); strictPicker($('pickLong'), $('pickLongPop'), /^[A-Z][a-z]+ \d+, \d{4}$/);
+
 // Button dropdown, opens late.
 $('deg').onclick = () => $('degPop').children.length ? $('degPop').replaceChildren() : setTimeout(() => list($('degPop'), ["Bachelor's", "Master's", 'PhD'], o => $('deg').textContent = o), 200);
 

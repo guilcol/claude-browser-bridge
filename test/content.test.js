@@ -90,6 +90,8 @@ for (const [label, value, shown] of [
   ['Why this role?', 'I like tools.\nReally.', undefined],
   ['Available from', '2026-03-14', '2026-03-14'],
   ['Start date', '2026-03-14', '03/14/2026'],
+  ['Earliest start', '2027-01-02', '01/02/2027'],
+  ['Graduation', '2027-01-02', 'January 2, 2027'],
   ['Degree', "Master's", "Master's"],
   ['City', 'Portland, Oregon', 'Portland, Oregon'],
   ['Portfolio', 'sam.example.com', 'sam.example.com'],
