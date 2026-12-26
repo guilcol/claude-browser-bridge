@@ -129,10 +129,6 @@ const handlers = {
     render();
     showTab();
   },
-  fields({ fields }) {
-    const marks = { filled: '✓', needs: 'needs input', failed: 'failed' };
-    $('fields').replaceChildren(...fields.map(f => Object.assign(document.createElement('span'), { className: 'pill ' + f.state, textContent: `${f.name} ${marks[f.state]}` })));
-  },
 };
 
 function connect() {
@@ -179,7 +175,7 @@ $('send').onsubmit = async e => {
   app = about(tab);
   send({ type: 'chat', text, tab: app });
 };
-$('new').onclick = () => { $('fields').replaceChildren(); send({ type: 'start', fresh: true }); };
+$('new').onclick = () => { send({ type: 'start', fresh: true }); };
 
 const sendSettings = () => send({ type: 'settings', model: $('model').value, effort: $('effort').value });
 for (const name of ['model', 'effort']) {
