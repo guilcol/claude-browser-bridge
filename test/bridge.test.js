@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Knowledge } from '../bridge/knowledge.js';
 import { Log } from '../bridge/log.js';
-import { refusal } from '../bridge/page.js';
+import { diff, refusal } from '../bridge/page.js';
 import { createTools } from '../bridge/tools.js';
 
 const temp = t => {
@@ -90,4 +90,17 @@ test('tools report failures, check sources, refuse submit and stop', async t => 
   assert.match(await tools.fill({ fields: [{ id: '0-4', value: 'a', source: 'user' }, { id: '0-5', value: 'b', source: 'user' }] }), /\[0-4\] filled.*\n\[0-5\] not tried/);
   state.stopped = true;
   assert.match(await tools.read_page({}), /stopped/);
+});
+
+test('page diff lists what appeared, disappeared and changed', () => {
+  const field = (id, value) => ({ id, kind: 'text', label: `Field ${id}`, value });
+  const items = ['0-1', '0-2', '0-3', '0-4', '0-5', '0-6'].map(id => field(id, ''));
+  const before = { title: 'Job', url: 'u', items };
+  const after = { ...before, items: [...items.slice(1, 5).map((i, n) => n ? i : field(i.id, 'x')), field('0-6', ''), { id: '0-7', kind: 'dialog', label: 'Pick' }] };
+  assert.equal(diff(before, after), 'Page changes:\nAppeared:\n[0-7] dialog "Pick"\nDisappeared:\n[0-1] text "Field 0-1"\nChanged:\n[0-2] "" → "x"');
+  assert.equal(diff(before, before), 'Page: no changes');
+  assert.equal(diff(before, { ...before, login: true }), 'Page changes:\nlogin form present');
+  assert.match(diff(before, { ...before, url: 'v' }), /^Job \(v\)\n\[0-1\]/);
+  assert.match(diff(null, before), /^Job \(u\)/);
+  assert.match(diff(before, { ...before, items: items.map(i => field(i.id, 'y')) }), /^Job \(u\)/);  // most of it changed
 });

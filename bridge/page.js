@@ -1,4 +1,4 @@
-// Turns a snapshot into the lines Claude reads, and guards the submit button. The page diff and ledger go here too (step 4).
+// Turns a snapshot into the lines Claude reads, and compares two snapshots and guards the submit button. The ledger goes here too (step 4).
 
 export function line(item) {
   const parts = [`[${item.id}] ${item.kind} ${JSON.stringify(item.label)}`];
@@ -27,6 +27,29 @@ export function format(page) {
   if (page.login) lines.push('login form present');
   if (page.captcha) lines.push('CAPTCHA present');
   return lines.join('\n');
+}
+
+// What changed between two snapshots, or the full page when there is no useful diff.
+export function diff(before, after) {
+  if (!before || before.url !== after.url || before.title !== after.title) return format(after);
+  const old = new Map(before.items.map(i => [i.id, i]));
+  const now = new Set(after.items.map(i => i.id));
+  const appeared = [], changed = [];
+  for (const item of after.items) {
+    const was = old.get(item.id);
+    if (!was) appeared.push(line(item));
+    else if (line(was) !== line(item)) {
+      const same = line({ ...was, value: item.value }) === line(item);
+      changed.push(same ? `[${item.id}] ${JSON.stringify(was.value)} → ${JSON.stringify(item.value)}` : line(item));
+    }
+  }
+  const disappeared = before.items.filter(i => !now.has(i.id)).map(i => `[${i.id}] ${i.kind} ${JSON.stringify(i.label)}`);
+  const count = appeared.length + disappeared.length + changed.length;
+  if (count > Math.max(before.items.length, after.items.length) / 2) return format(after);
+  const flags = ['login', 'captcha'].filter(f => before[f] !== after[f]).map(f => `${f === 'login' ? 'login form' : 'CAPTCHA'} ${after[f] ? 'present' : 'gone'}`);
+  if (!count && !flags.length) return 'Page: no changes';
+  const part = (name, list) => list.length ? [`${name}:`, ...list] : [];
+  return ['Page changes:', ...part('Appeared', appeared), ...part('Disappeared', disappeared), ...part('Changed', changed), ...flags].join('\n');
 }
 
 // Why this click is refused, or '' if it is fine. Only the user submits.

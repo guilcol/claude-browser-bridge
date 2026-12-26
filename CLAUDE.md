@@ -4,7 +4,7 @@ Chrome extension + local Node bridge that fills job applications using Claude Co
 
 ## Status
 
-SPEC §14 steps 1 to 3 done (2026-12-25): Claude fills `test/form.html` and asks about what it doesn't know. Not yet tried on real job sites. Next: step 4, page diff, ledger and helper. Until then tools return the full page, failed fields go straight to the user, and the panel shows no pills.
+SPEC §14 steps 1 to 3 done (2026-12-25): Claude fills `test/form.html` and asks about what it doesn't know. Not yet tried on real job sites. Step 4 in progress: page diff done (actions return only changes since the last page Claude saw). Next: ledger and helper. Until then failed fields go straight to the user, and the panel shows no pills.
 
 Test with `npm test` (headless Chrome; `CHROME` env var overrides the browser path). Stop a running bridge first, the tests use its port. The tests don't call Claude. For a live run, set `KNOWLEDGE_DIR` to a folder with made-up files. Update this section as steps land.
 
