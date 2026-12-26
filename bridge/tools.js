@@ -23,9 +23,9 @@ export function createTools(panel, knowledge, state, log = () => {}) {
   });
 
   const id = z.string().regex(/^\d+-\d+$/).describe('Element ID, e.g. "0-12"');
-  const source = z.string().describe('Where the value comes from: a knowledge file name, or "user"');
+  const source = z.string().describe('Where the value comes from: a knowledge file name, "user" if they stated it in chat, or "guess" if you picked it');
   const checkSource = s => {
-    if (s !== 'user' && !knowledge.files().includes(s)) throw Error(`unknown source "${s}". Use "user" or one of: ${knowledge.files().join(', ')}`);
+    if (!['user', 'guess'].includes(s) && !knowledge.files().includes(s)) throw Error(`unknown source "${s}". Use "user", "guess" or one of: ${knowledge.files().join(', ')}`);
   };
   const pageNow = async () => format(await panel.snapshot());
   const site = () => { try { return new URL(panel.app.url).host; } catch { return ''; } };

@@ -28,9 +28,9 @@ The developer is the only user.
 ## 4. Answering
  
 - 4.1 Agent answers from the knowledge files and may write longer answers from them and the job description.
-- 4.2 Agent never invents facts. If nothing supports an answer, it asks.
-- 4.3 Demographic, disability, veteran and legal questions use only answers the user gave explicitly.
-- 4.4 Terms, consent and signatures always go to the user.
+- 4.2 If nothing supports an answer, agent picks a sensible one and marks it as a guess. It asks only for what can't be guessed.
+- 4.3 Legal questions may be guessed too. Demographic, disability and veteran questions use the user's answer, else decline.
+- 4.4 Agent fills required terms, consent and signatures, and never saves them. The user checks them before submitting.
  
 ## 5. Chat
  

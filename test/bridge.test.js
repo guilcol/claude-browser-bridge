@@ -77,6 +77,8 @@ test('tools report failures, check sources, refuse submit and stop', async t => 
   const out = await tools.fill({ fields: [{ id: '0-1', value: 'a', source: 'user' }, { id: '0-2', value: 'b', source: 'user' }, { id: '0-3', value: 'c', source: 'made up' }] });
   assert.match(out, /\[0-1\] filled, shows "a"\n\[0-2\] failed: no single option matches\n\[0-3\] failed: unknown source/);
   assert.deepEqual(acts.map(a => `${a.do} ${a.id}`), ['fill 0-1', 'fill 0-2', 'cleanup 0-2']);
+  assert.match(await tools.fill({ fields: [{ id: '0-6', value: 'd', source: 'guess' }] }), /\[0-6\] filled/);
+  acts.pop();
   assert.match(await tools.click({ id: '0-9' }), /refused/);
   assert.equal(acts.length, 3);
   assert.match(await tools.click({ id: '0-8' }), /New page text[^\n]*\nEmail is invalid$/);
