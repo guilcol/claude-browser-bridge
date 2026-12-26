@@ -134,10 +134,10 @@
     if (r === 'radio') return 'radio';
     if (r === 'checkbox' || r === 'switch') return 'checkbox';
     if (el.isContentEditable && !el.parentElement?.isContentEditable) return 'richtext';
+    if (['option', 'menuitem', 'menuitemradio', 'treeitem', 'gridcell'].includes(r)) return 'option';
     if (tag === 'button' || r === 'button') return el.getAttribute('aria-haspopup') === 'listbox' ? 'combobox' : 'button';
     if (r === 'dialog' || r === 'alertdialog' || (tag === 'dialog' && el.open)) return 'dialog';
     if (r === 'listbox') return 'list';
-    if (['option', 'menuitem', 'menuitemradio', 'treeitem', 'gridcell'].includes(r)) return 'option';
     if (r === 'tab') return 'tab';
     if ((tag === 'a' && el.href) || r === 'link') return 'link';
     if (['label', 'option', 'body', 'html', 'iframe'].includes(tag)) return null;
@@ -555,13 +555,12 @@
       ({ hit, list } = await waitForOption(el, known, value, 2500));
     }
     if (hit) { mouse(hit); return ''; }
-    if (!list.length && all.length && input && !el.readOnly) {  // typing hid every option, unless free text is fine
-      fire(el, Event, 'change'); blur(el); await settle();
-      if (!el.isConnected || matches(read(el, 'combobox'), el, value)) return '';
-      list = all;
-    }
+    if (!list.length) list = all;
     if (list.length) return 'no single option matches. Options: ' + list.slice(0, 30).map(o => o.label).join(' | ');
-    if (input && !el.readOnly) { fire(el, Event, 'change'); blur(el); return ''; }  // free text with no suggestions
+    // Typed text counts only when the field has no list of choices at all.
+    const hasList = byIds(el, 'aria-controls').concat(byIds(el, 'aria-owns')).some(l => l.matches('[role=listbox]'));
+    if (input && !el.readOnly && !hasList) { fire(el, Event, 'change'); blur(el); return ''; }  // free text with no suggestions
+    if (hasList) return 'no option picked, typing is not enough';
     return 'no options appeared';
   }
 
