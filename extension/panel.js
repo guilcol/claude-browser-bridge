@@ -3,7 +3,7 @@ const BRIDGE = 'ws://127.0.0.1:8787';
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-let ws = null, connected = false, working = false, statusText = '';
+let ws = null, connected = false, working = false, elsewhere = false, statusText = '';
 let app = null;                  // { tabId, title, url } once an application has started
 let acting = false;              // an action is running, so a new tab is the page's doing
 const frameNumbers = new Map();  // Chrome's frame id -> our short number
@@ -133,10 +133,10 @@ const handlers = {
 
 function connect() {
   ws = new WebSocket(BRIDGE);
-  ws.onopen = () => { connected = true; sendSettings(); send({ type: 'start' }); render(); };
+  ws.onopen = () => { connected = true; statusText = ''; sendSettings(); send({ type: 'start' }); render(); };
   ws.onmessage = e => { const m = JSON.parse(e.data); handlers[m.type]?.(m); };
   ws.onclose = e => {
-    connected = false; working = false;
+    connected = false; working = false; elsewhere = e.code === 4000;
     statusText = e.code === 4000 ? 'Open in another window' : 'Bridge not running';
     render();
     if (e.code !== 4000) setTimeout(connect, 2000);
@@ -158,8 +158,8 @@ function addMessage(text, me, note) {
   div.scrollIntoView({ block: 'nearest' });
 }
 function render() {
-  $('status').textContent = statusText || (working ? 'Working…' : 'Ready');
-  $('status').className = connected ? '' : 'block';
+  $('status').textContent = statusText || 'Connected';
+  $('status').className = connected ? 'ok' : elsewhere ? 'elsewhere' : 'off';
   $('go').textContent = working ? '■ Stop' : 'Send';
   $('go').disabled = $('new').disabled = $('start').disabled = !connected;
   $('begin').hidden = !!app;

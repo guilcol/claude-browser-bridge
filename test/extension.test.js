@@ -18,7 +18,7 @@ const get = label => page.items.find(i => i.label === label);
 const openPanel = async () => {
   const { targetId } = await chrome.send('Target.createTarget', { url: ORIGIN + '/panel.html', background: true });
   const tab = await chrome.attach(targetId);
-  await until(() => tab.evaluate('document.getElementById("status").textContent === "Ready"'), 'the panel to connect');
+  await until(() => tab.evaluate('document.getElementById("status").textContent === "Connected"'), 'the panel to connect');
   return tab;
 };
 const chat = async text => {
