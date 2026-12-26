@@ -3,10 +3,12 @@
 export function line(item) {
   const parts = [`[${item.id}] ${item.kind} ${JSON.stringify(item.label)}`];
   if (item.section) parts.push(`in ${JSON.stringify(item.section)}`);
+  if (item.question) parts.push(`question ${JSON.stringify(item.question)}`);
   if (item.required) parts.push('required');
   if (item.disabled) parts.push('disabled');
   if (item.readonly) parts.push('read-only');
-  if (item.selected) parts.push('selected');
+  if (item.selected || item.pressed) parts.push('selected');
+  if (item.pressed === false) parts.push('not selected');
   if (item.kind === 'checkbox') parts.push(item.value);
   else if ('value' in item) parts.push(`value ${JSON.stringify(item.value)}`);
   if (item.options) {

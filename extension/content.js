@@ -207,6 +207,20 @@
     return nearby(group.length > 1 ? child : closest(child, 'label') || child) || clean(group[0].name);
   }
 
+  // The question over a set of toggle buttons: all the text between them and the field before.
+  function textAbove(el) {
+    for (let p = el, i = 0; p && i < 3; p = parent(p), i++) {
+      const texts = [];
+      let s = p.previousElementSibling;
+      for (; s && !s.matches(FIELD + ',[aria-pressed]') && !s.querySelector(FIELD + ',[aria-pressed]'); s = s.previousElementSibling) {
+        if (s.checkVisibility()) texts.unshift(textOf(s));
+      }
+      const text = clean(texts.join(' '));
+      if (text || s) return text;
+    }
+    return '';
+  }
+
   function idOf(el) {
     if (!ids.has(el)) ids.set(el, ++lastId);
     elements.set(ids.get(el), el);
@@ -248,6 +262,14 @@
     } else {
       if (kind === 'button' && ['submit', 'image'].includes(el.type) && el.form) item.submit = true;
       if (kind === 'option' && el.getAttribute('aria-selected') === 'true') item.selected = true;
+      // Toggle buttons, such as Yes and No: without the question they all look alike.
+      if (kind === 'button' && el.hasAttribute('aria-pressed')) {
+        item.pressed = el.getAttribute('aria-pressed') === 'true';
+        const box = parent(el);
+        const question = clean(ownLabel(box) || textAbove(box) || groupLabel(el)).slice(0, 300);
+        if (question) item.question = tidy(question);
+        if (starred(question)) item.required = true;
+      }
     }
     return item;
   }
@@ -330,10 +352,19 @@
     return day && DATE_HINT.test(el.placeholder) ? formatDate(day, el.placeholder) : String(value);
   }
 
+  const WRITTEN_DATE = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(st|nd|rd|th)?,? \d{4}$/i;
+  // A whole date, ISO or written out, as YYYY-MM-DD. '' for anything else.
+  function fullDate(value) {
+    const s = clean(String(value));
+    if (/^\d{4}-\d\d-\d\d$/.test(s)) return s;
+    return WRITTEN_DATE.test(s) ? iso(s.replace(/(\d)(st|nd|rd|th)/i, '$1')) : '';
+  }
+
   // Many date pickers show no format and drop anything they can't read, so there are a few to try.
   function dateTries(el, kind, value) {
-    if (kind !== 'text' || el.localName !== 'input' || !/^\d{4}-\d\d-\d\d$/.test(value)) return [];
-    return [formatDate(value, 'mm/dd/yyyy'), formatDate(value, 'mmmm d, yyyy'), value].filter(t => !(el.maxLength > 0 && t.length > el.maxLength));
+    const day = fullDate(value);
+    if (kind !== 'text' || el.localName !== 'input' || !day) return [];
+    return [formatDate(day, 'mm/dd/yyyy'), formatDate(day, 'mmmm d, yyyy'), value].filter(t => !(el.maxLength > 0 && t.length > el.maxLength));
   }
 
   const wantsOn = (value, label) => {
@@ -359,7 +390,7 @@
     if (['dropdown', 'combobox', 'radio'].includes(item.kind)) return startsWord(words(now), words(want));
     if (item.kind === 'text') {
       const dates = dateTries(el, 'text', want);
-      if (dates.length) return dates.some(d => norm(d) === norm(now)) || iso(now) === want;
+      if (dates.length) return dates.some(d => norm(d) === norm(now)) || iso(now) === fullDate(want);
       const number = s => /^[^\p{L}]*$/u.test(s) ? s.replace(/\.0+$/, '').replace(/\D/g, '') : '';
       const a = number(now), b = number(want);
       if (a && a === b) return true;

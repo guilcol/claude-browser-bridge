@@ -29,6 +29,8 @@ body{font:15px system-ui;max-width:640px;margin:30px auto;padding:0 16px}
   <h2>Questions</h2>
   <fieldset class="f"><legend>Do you need sponsorship? *</legend><label><input type="radio" name="visa" value="1"> Yes</label><label><input type="radio" name="visa" value="0"> No</label></fieldset>
   <div class="f"><p class="q">Preferred office</p><div><label><input type="radio" name="office" class="vh"> North</label> <label><input type="radio" name="office" class="vh"> South</label></div></div>
+  <div class="f"><label>Are you willing to take a background check? *</label><p>Note: it may cover past jobs.</p><div role="group" class="yesno"><button type="button" aria-pressed="false">Yes</button><button type="button" aria-pressed="false">No</button></div></div>
+  <div class="f"><label>Have you worked here before?</label><div role="group" class="yesno"><button type="button" aria-pressed="false">Yes</button><button type="button" aria-pressed="false">No</button></div></div>
   <div class="f"><label><input type="checkbox" id="vet"> I am a veteran</label></div>
   <div class="f"><span role="checkbox" aria-checked="false" tabindex="0" id="aria" aria-label="Open to travel">☐</span> Open to travel</div>
   <div class="f"><span class="q" id="whyL">Why this role?</span><div id="why" contenteditable="true" aria-labelledby="whyL" style="border:1px solid #888;min-height:40px"></div></div>
@@ -61,6 +63,8 @@ $('phone').onblur = e => { const d = e.target.value.replace(/\D/g, ''); if (d.le
 $('resume').onchange = e => { $('resumeName').textContent = e.target.files[0].name; setTimeout(() => { $('name').value = 'S. Rivera (from resume)'; $('resumeName').textContent += ' ✓'; }, 700); };
 
 $('aria').onclick = e => { const on = e.target.getAttribute('aria-checked') !== 'true'; e.target.setAttribute('aria-checked', on); };
+
+for (const b of document.querySelectorAll('.yesno button')) b.onclick = () => { for (const o of b.parentElement.children) o.setAttribute('aria-pressed', o === b); };
 
 // Date picker that opens on focus and stays open until Escape.
 function calendar(input, box) {

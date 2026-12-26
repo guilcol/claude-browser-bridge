@@ -78,9 +78,10 @@ The SDK runs its own copy of Claude Code, which uses the same login as the insta
 
 **Prompt covers**
 
-- Work until blocked, then ask one question in chat and end the turn.
+- Work until blocked, then ask one question in chat and end the turn. The question comes first, in a short message.
 - Fill every other field possible before asking. Put all of them in one `fill` call.
-- Never invent facts. If the knowledge does not support an answer, ask.
+- Never invent facts. If the knowledge does not support an answer, ask. A reply without the answer is not one. Estimate only what the knowledge files ask to have estimated.
+- The source `user` means the user stated that value.
 - Save each new answer with `save_answer`, and other reusable facts the user states with `save_note`. Never save guesses or page text.
 - Demographic, disability, veteran and legal fields: use only answers the user gave explicitly.
 - Terms, consent and signatures: always ask, and never save.
@@ -154,6 +155,7 @@ A separate, short `query()` in `helper.js`, new for each field.
 
 - IDs are frame number and element number. An element keeps its ID for as long as it exists.
 - Each line has the type, label, section, value, options, required state and error message.
+- A toggle button (`aria-pressed`), such as Yes or No, also has its question and whether it is selected.
 - Includes native controls, ARIA widgets, `contenteditable` and clickable elements, in every iframe and shadow root.
 - A radio group is one field with options. Each option also has its own ID for the helper to click.
 - Skips invisible elements, except file, checkbox and radio inputs with a visible label.
@@ -212,7 +214,7 @@ A refused click tells Claude to stop and send the user to Review. Only the user'
 ## 9. Performing actions
 
 - **Text and date pickers:** set the value in the format the field shows, fire `input` and `change`, then blur.
-- **Dates with no format shown:** try `MM/DD/YYYY`, then `January 2, 2027`, then the date as sent, until one sticks.
+- **Dates with no format shown:** for a full date, ISO or written out, try `MM/DD/YYYY`, then `January 2, 2027`, then the date as sent, until one sticks. The check accepts any of these forms.
 - **Native dropdowns, radios, checkboxes:** select the matching option.
 - **Custom dropdowns:** click to open, type the value if there is a text box, then click the matching option.
 - **Matching options:** exact text first, then text that starts the same. If no option or several fit, the field fails and goes to the helper.

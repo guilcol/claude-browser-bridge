@@ -59,6 +59,19 @@ test('snapshot reads labels, kinds, values and sections', () => {
   assert.equal(get('Add employer').submit, undefined);
 });
 
+test('toggle buttons carry their question and state', async () => {
+  const buttons = () => snap.items.filter(i => i.question);
+  const check = 'Are you willing to take a background check? Note: it may cover past jobs.';
+  assert.deepEqual(buttons().map(i => [i.label, i.question, i.pressed]), [
+    ['Yes', check, false], ['No', check, false],
+    ['Yes', 'Have you worked here before?', false], ['No', 'Have you worked here before?', false],
+  ]);
+  assert.equal(buttons()[0].required, true);
+  await run({ do: 'click', id: buttons()[3].id });
+  await look();
+  assert.deepEqual(buttons().map(i => i.pressed), [false, false, false, true]);
+});
+
 test('passwords are never read', async () => {
   const all = JSON.stringify(await run({ do: 'snapshot', text: true }));
   assert.ok(!all.includes('hunter2'));
@@ -92,10 +105,13 @@ for (const [label, value, shown] of [
   ['Start date', '2026-03-14', '03/14/2026'],
   ['Earliest start', '2027-01-02', '01/02/2027'],
   ['Graduation', '2027-01-02', 'January 2, 2027'],
+  ['Earliest start', 'January 2, 2027', '01/02/2027'],
+  ['Earliest start', 'Mar 26th, 2027', '03/26/2027'],
+  ['Graduation', 'March 26, 2027', 'March 26, 2027'],
   ['Degree', "Master's", "Master's"],
   ['City', 'Portland, Oregon', 'Portland, Oregon'],
   ['Portfolio', 'sam.example.com', 'sam.example.com'],
-]) test(`fill ${label}`, async () => {
+]) test(`fill ${label} with ${value}`, async () => {
   const r = await fill(label, value);
   assert.equal(r.ok, true, JSON.stringify(r));
   if (shown) assert.equal(r.shown, shown);
