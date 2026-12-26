@@ -42,12 +42,13 @@ async function startSession() {
   }
 
   const env = { ...process.env };
-  for (const name of Object.keys(env)) if (name.toUpperCase() === 'ANTHROPIC_API_KEY') delete env[name];
+  for (const name of Object.keys(env)) if (['ANTHROPIC_API_KEY', 'CLAUDE_CODE_EFFORT_LEVEL'].includes(name.toUpperCase())) delete env[name];  // the second would override the panel's choice
 
   const claude = query({
     prompt: messages(),
     options: {
-      model: 'sonnet',
+      ...panel.settings,  // model and effort
+      hooks: { Stop: [{ hooks: [async i => { log('model', `${i.model}, effort ${i.effort?.level}`); return {}; }] }] },
       systemPrompt: `${PROMPT}\n# Today\n\n${new Date().toLocaleDateString('sv')}\n\n# Knowledge files\n\n${text || '(none yet)'}`,
       mcpServers: { page: createSdkMcpServer({ name: 'page', tools, alwaysLoad: true }) },
       strictMcpConfig: true,  // keeps out connectors from the user's claude.ai account
@@ -61,6 +62,7 @@ async function startSession() {
   const me = {
     send(text) { state.stopped = false; queue.push(text); wake(); },
     stop() { state.stopped = true; state.stops++; return claude.interrupt().catch(() => {}); },
+    async set({ model, effort }) { await claude.setModel(model); await claude.applyFlagSettings({ effortLevel: effort }); },
     close() { state.stopped = true; state.stops++; claude.close(); },
   };
 
@@ -101,6 +103,7 @@ const panel = new Panel({
     } catch (e) { panel.say(e.message); panel.status(false); }
   },
   stop() { log('stop', 'Stop pressed'); session?.stop(); },
+  settings(settings) { session?.set(settings).catch(e => panel.say(`Could not switch: ${e.message}`)); },
   closed() { if (panel.working) { log('stop', 'panel closed'); session?.stop(); } },
   fresh() { session?.close(); session = null; panel.working = false; logs.next(); },
   log,

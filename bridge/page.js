@@ -32,7 +32,8 @@ export function format(page) {
 // Why this click is refused, or '' if it is fine. Only the user submits.
 export function refusal(item, page, hasFilled) {
   if (!['button', 'link', 'clickable', 'tab'].includes(item.kind)) return '';
-  const label = item.label.toLowerCase();
+  // "Check all that apply" and "statements that apply to you" are questions, not an Apply button.
+  const label = item.label.toLowerCase().replace(/\bthat apply\b|\bapply to (you|me)\b/g, '');
   if (/\b(submit|send|finish)\b|\bcomplete (my |the |your )?application\b/.test(label)) return 'it submits the application';
   if (/\b(apply|start application)\b/.test(label)) return hasFilled ? 'it may submit the application' : '';
   if (!item.submit) return '';

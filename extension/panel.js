@@ -136,7 +136,7 @@ const handlers = {
 
 function connect() {
   ws = new WebSocket(BRIDGE);
-  ws.onopen = () => { connected = true; send({ type: 'start' }); render(); };
+  ws.onopen = () => { connected = true; sendSettings(); send({ type: 'start' }); render(); };
   ws.onmessage = e => { const m = JSON.parse(e.data); handlers[m.type]?.(m); };
   ws.onclose = e => {
     connected = false; working = false;
@@ -172,6 +172,13 @@ $('send').onsubmit = async e => {
   send({ type: 'chat', text, tab: app });
 };
 $('new').onclick = () => { $('fields').replaceChildren(); send({ type: 'start', fresh: true }); };
+
+const sendSettings = () => send({ type: 'settings', model: $('model').value, effort: $('effort').value });
+for (const name of ['model', 'effort']) {
+  const saved = localStorage.getItem(name);
+  if ([...$(name).options].some(o => o.value === saved)) $(name).value = saved;
+  $(name).onchange = () => { localStorage.setItem(name, $(name).value); sendSettings(); };
+}
 
 render();
 showTab();

@@ -9,16 +9,19 @@ const extensionId = createHash('sha256').update(Buffer.from(key, 'base64')).dige
   .replace(/./g, c => String.fromCharCode(97 + parseInt(c, 16)));
 export const ORIGIN = `chrome-extension://${extensionId}`;
 
+const MODELS = ['haiku', 'sonnet', 'opus'], EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
 export class Panel {
   app = null;       // { tabId, title, url }
   chat = [];        // [{ text, me }], replayed when the panel reopens
   working = false;
+  settings = { model: 'sonnet', effort: 'medium' };
   #socket = null;
   #pending = new Map();
   #lastId = 0;
   #labels = new Map();  // element id -> label, to make the log readable
 
-  // on: { chat(text), stop(), fresh(), closed(), log(kind, text) }
+  // on: { chat(text), stop(), fresh(), closed(), settings({ model, effort }), log(kind, text) }
   constructor(on, port = 8787) {
     this.on = on;
     this.server = new WebSocketServer({ host: '127.0.0.1', port, verifyClient: ({ origin }) => origin === ORIGIN });
@@ -51,6 +54,10 @@ export class Panel {
       this.app = m.tab;
       this.say(m.text, true);
       this.on.chat?.(m.text);
+    } else if (m.type === 'settings') {
+      if (!MODELS.includes(m.model) || !EFFORTS.includes(m.effort)) return;
+      this.settings = { model: m.model, effort: m.effort };
+      this.on.settings?.(this.settings);
     } else if (m.type === 'stop') {
       this.on.stop?.();
     } else if (m.type === 'result') {

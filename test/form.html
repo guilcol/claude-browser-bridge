@@ -41,6 +41,7 @@ body{font:15px system-ui;max-width:640px;margin:30px auto;padding:0 16px}
   <div class="f"><label for="ro">Interview date</label><input id="ro" readonly placeholder="Pick a date"><div id="roCal"></div></div>
   <div class="f"><span class="q" id="degL">Degree</span><button type="button" id="deg" aria-haspopup="listbox" aria-labelledby="degL deg">Select One</button><div id="degPop"></div></div>
   <div class="f"><label for="city">City</label><input id="city" role="combobox" aria-expanded="false" autocomplete="off"><div id="cityPop"></div></div>
+  <div class="f"><label for="slow">Statements that apply to you</label><input id="slow" role="combobox" aria-expanded="false" autocomplete="off"><button type="button" id="slowOpen">Open the list for Statements that apply to you</button><div id="slowPop"></div></div>
   <div class="f"><div><span id="teamL">Team</span><input role="combobox" aria-labelledby="teamL"></div></div>
   <div class="f"><span class="q">Seniority</span><div id="lvl" class="box">Choose a level</div><div id="lvlPop"></div></div>
   <div class="f"><shadow-field></shadow-field></div>
@@ -101,6 +102,14 @@ $('deg').onclick = () => $('degPop').children.length ? $('degPop').replaceChildr
 let city = '';
 $('city').oninput = e => { const q = e.target.value.toLowerCase(); setTimeout(() => list($('cityPop'), ['Portland, Maine', 'Portland, Oregon', 'Boston, Massachusetts'].filter(c => c.toLowerCase().startsWith(q)), o => { city = o; $('city').value = o; }), 300); };
 $('city').onblur = e => { e.target.value = city; $('cityPop').replaceChildren(); };
+
+// Opens empty and loads its options later. Typing filters them. Only keeps a picked option.
+let slowKept = '', slowReady = false;
+const slowShow = q => list($('slowPop'), slowReady ? ['Not a contractor', 'Former contractor'].filter(o => o.toLowerCase().includes(q.toLowerCase())) : [], o => { slowKept = o; $('slow').value = o; $('slow').setAttribute('aria-expanded', false); });
+const slowOpen = () => { $('slow').setAttribute('aria-expanded', true); slowShow(''); setTimeout(() => { slowReady = true; slowShow($('slow').value); }, 1500); };
+$('slow').onclick = slowOpen; $('slowOpen').onclick = slowOpen;
+$('slow').oninput = e => slowShow(e.target.value);
+$('slow').onblur = e => { e.target.value = slowKept; e.target.setAttribute('aria-expanded', false); $('slowPop').replaceChildren(); };
 
 // Dropdown with no ARIA at all.
 $('lvl').onclick = () => { const p = node('div', '', { className: 'pop' }); ['Junior', 'Senior', 'Staff'].forEach(o => p.append(node('div', o, { style: 'cursor:pointer', onclick: () => { $('lvl').textContent = o; p.remove(); } }))); $('lvlPop').replaceChildren(p); };

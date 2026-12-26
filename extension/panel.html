@@ -26,7 +26,9 @@ main{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14
 #chat{display:flex;flex-direction:column;gap:8px}
 .msg{max-width:88%;align-self:flex-start;padding:8px 11px;border-radius:8px;background:var(--card);border:1px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap}
 .msg.me{align-self:flex-end;background:var(--soft)}
-form{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:var(--card)}
+#settings{display:flex;gap:8px;padding:8px 14px 0;border-top:1px solid var(--line);background:var(--card)}
+select{font:inherit;font-size:12.5px;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+form{display:flex;gap:8px;padding:8px 14px 10px;background:var(--card)}
 </style>
 </head>
 <body>
@@ -39,6 +41,10 @@ form{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);bac
   <div id="fields"></div>
   <div id="chat" aria-live="polite"></div>
 </main>
+<div id="settings">
+  <select id="model" aria-label="Model"><option value="haiku">Haiku</option><option value="sonnet" selected>Sonnet</option><option value="opus">Opus</option></select>
+  <select id="effort" aria-label="Effort"><option value="low">Low effort</option><option value="medium" selected>Medium effort</option><option value="high">High effort</option><option value="xhigh">Extra high effort</option><option value="max">Max effort</option></select>
+</div>
 <form id="send">
   <input id="text" aria-label="Message" placeholder="Message the agent" autocomplete="off">
   <button class="main" id="go">Send</button>

@@ -538,16 +538,28 @@
     }
     return { list };
   }
+  // A dropdown that opened since `known` but shows no options yet, because the site is still loading them.
+  const stillLoading = (el, known, wasOpen) => !offered(el, known).length && collect().items.some(i =>
+    i.kind === 'list' && !known.has(i.id) || i.kind === 'combobox' && !wasOpen.has(i.id) && isOpen(i));
+  const isOpen = i => elements.get(i.id).getAttribute('aria-expanded') === 'true';
+
   async function pickFromPopup(el, known, value) {
     const input = el.localName === 'input';
     mouse(el);
     let { hit, list } = await waitForOption(el, known, value, 800);
+    if (!hit && stillLoading(el, known, new Set())) ({ hit, list } = await waitForOption(el, known, value, 2000));
+    const all = list;
     if (!hit && input && !el.readOnly) {
       focus(el);
       setRaw(el, String(value));
       ({ hit, list } = await waitForOption(el, known, value, 2500));
     }
     if (hit) { mouse(hit); return ''; }
+    if (!list.length && all.length && input && !el.readOnly) {  // typing hid every option, unless free text is fine
+      fire(el, Event, 'change'); blur(el); await settle();
+      if (!el.isConnected || matches(read(el, 'combobox'), el, value)) return '';
+      list = all;
+    }
     if (list.length) return 'no single option matches. Options: ' + list.slice(0, 30).map(o => o.label).join(' | ');
     if (input && !el.readOnly) { fire(el, Event, 'change'); blur(el); return ''; }  // free text with no suggestions
     return 'no options appeared';
@@ -653,8 +665,11 @@
     const { el, kind } = find(id);
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') throw Error('element is disabled');
     if (kind === 'file') throw Error('use upload for files');
+    const items = collect().items, known = new Set(items.map(i => i.id));
+    const wasOpen = new Set(items.filter(i => i.kind === 'combobox' && isOpen(i)).map(i => i.id));
     if (visible(el)) mouse(el); else el.click();
     await settle();
+    for (const end = Date.now() + 5000; Date.now() < end && stillLoading(el, known, wasOpen);) await sleep(100);
     return { ok: true };
   }
   async function type({ id, text }) {

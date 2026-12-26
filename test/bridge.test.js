@@ -21,6 +21,8 @@ test('submit guard', () => {
   for (const label of ['Submit application', 'Send application']) assert.equal(check(label, { submit: false, kind: 'clickable', filled: false }), true, label);
   for (const label of ['Next', 'Save and continue']) assert.equal(check(label), false, label);
   assert.equal(check('Add employer', { submit: false }), false);
+  for (const label of ['Open the list for Check all statements that apply to you', 'Choose all that apply']) assert.equal(check(label, { submit: false }), false, label);
+  for (const label of ['Apply', 'Apply now', 'Apply to Example Co']) assert.equal(check(label, { submit: false }), true, label);
   assert.equal(check('Apply now', { filled: false }), false);
   assert.equal(check('Save', { text: 'Step 2 of 3' }), false);
   assert.equal(check('Continue', { text: 'Step 3 of 3' }), true);

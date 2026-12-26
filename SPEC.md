@@ -60,7 +60,7 @@ One Agent SDK `query()` per application, with streaming input so chat messages c
 
 | Option | Value |
 |---|---|
-| `model` | `sonnet` |
+| `model`, `effort` | Picked in the panel, `sonnet` and `medium` at first. A change applies to the running session through `setModel()` and `applyFlagSettings()` |
 | `systemPrompt` | `prompt.md` plus all knowledge text |
 | `mcpServers` | One in-process server holding the tools in section 3 |
 | `allowedTools` | Those tools only |
@@ -68,7 +68,7 @@ One Agent SDK `query()` per application, with streaming input so chat messages c
 | `settingSources` | `[]` |
 | `strictMcpConfig` | `true`, which keeps out connectors from the claude.ai account |
 | `persistSession` | `false`, so no transcript is saved to disk |
-| `env` | Current environment without `ANTHROPIC_API_KEY` |
+| `env` | Current environment without `ANTHROPIC_API_KEY`, and without `CLAUDE_CODE_EFFORT_LEVEL`, which would override the panel |
 
 The SDK runs its own copy of Claude Code, which uses the same login as the installed one.
 
@@ -207,7 +207,7 @@ Code in the bridge, not a prompt.
 - Refuses any submit-type button when the page shows no later step.
 - A later step means the button says next, continue or proceed, or the page says "Step 2 of 3". "Step 3 of 3" counts as the last step, whatever the button says.
 - Refuses Enter in a single-line field unless a popup is open.
-- Allows "Apply" only before any field has been filled.
+- Allows "Apply" only before any field has been filled. "That apply" and "apply to you" don't count.
 
 A refused click tells Claude to stop and send the user to Review. Only the user's click there, or on the page, submits.
 
@@ -216,7 +216,7 @@ A refused click tells Claude to stop and send the user to Review. Only the user'
 - **Text and date pickers:** set the value in the format the field shows, fire `input` and `change`, then blur.
 - **Dates with no format shown:** for a full date, ISO or written out, try `MM/DD/YYYY`, then `January 2, 2027`, then the date as sent, until one sticks. The check accepts any of these forms.
 - **Native dropdowns, radios, checkboxes:** select the matching option.
-- **Custom dropdowns:** click to open, type the value if there is a text box, then click the matching option.
+- **Custom dropdowns:** click to open, type the value if there is a text box, then click the matching option. If the list opens empty, wait for its options, also after a click. If nothing matches, the failure lists the options.
 - **Matching options:** exact text first, then text that starts the same. If no option or several fit, the field fails and goes to the helper.
 - **Clicks:** fire the full pointer and mouse sequence.
 - **Files:** the bridge sends the file as base64, and `content.js` attaches it through `DataTransfer`.
@@ -245,6 +245,7 @@ _2026-12-25, jobs.example.com_
 - **Pills:** filled ✓, needs input (required and empty while Claude waits) or failed.
 - **Select elements:** the user clicks elements on the page, and they are attached to the next message.
 - **Send** becomes **Stop** while Claude works.
+- **Model and effort:** two dropdowns above the message box. The panel remembers the last choice.
 - **New** starts a new application on the current tab.
 - **Review** lists every filled value with its source, and has the Submit button.
 - **Knowledge tab:** drop files, add text, and a list of files, notes and saved answers with Delete on each.
@@ -256,10 +257,11 @@ JSON on `ws://127.0.0.1:8787`.
 
 | Direction | Messages |
 |---|---|
-| Panel → bridge | `start`, `chat`, `stop`, `result`, `submit`, `add_knowledge`, `delete_knowledge` |
+| Panel → bridge | `start`, `settings`, `chat`, `stop`, `result`, `submit`, `add_knowledge`, `delete_knowledge` |
 | Bridge → panel | `action`, `say`, `status`, `fields`, `knowledge` |
 
 - `start {fresh?}`: sent on connect. The bridge answers with `status`, including the current application and chat. `fresh` begins a new application.
+- `settings {model, effort}`: sent on connect and on change. The bridge ignores values it doesn't know.
 - `chat {text, tab}`: the first one ties the application to the tab in front.
 - `action {id, action}` → `result {id, result, tab}`. Actions are `content.js` messages such as `{do: 'fill', id: '0-12', value}`. A result is `{ok, reason?, ...}`. The bridge asks for snapshots with `{do: 'snapshot', text?}`.
 - `say {text, me}`, `status {working, text?}`, `fields {fields: [{name, state}]}`.
@@ -279,7 +281,7 @@ Closing the panel pauses the work. The bridge keeps the session, so reopening th
 | Login form or CAPTCHA | Claude asks the user to handle it |
 | Page unreachable | Retry once, then report |
 
-**Log:** `bridge/log.js` writes one text file per application to `logs/`, git-ignored. It has the chat, every tool call with its values and sources, what Claude got back, every page action with its result and time, Stop, and errors. Files are logged by name only. The last 20 are kept.
+**Log:** `bridge/log.js` writes one text file per application to `logs/`, git-ignored. It has the chat, every tool call with its values and sources, what Claude got back, every page action with its result and time, the model and effort of each turn, Stop, and errors. Files are logged by name only. The last 20 are kept.
 
 ## 14. Build order
 

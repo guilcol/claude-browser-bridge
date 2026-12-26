@@ -92,12 +92,21 @@ test('panel shows status, pills and Stop', async () => {
   bridge.status(false);
 });
 
+test('model and effort reach the bridge and are remembered', async () => {
+  const pick = (id, value) => panelTab.evaluate(`{ const s = document.getElementById('${id}'); s.value = '${value}'; s.dispatchEvent(new Event('change')); }`);
+  assert.deepEqual(bridge.settings, { model: 'sonnet', effort: 'medium' });
+  await pick('model', 'opus'); await pick('effort', 'high');
+  await until(() => bridge.settings.model === 'opus' && bridge.settings.effort === 'high', 'the settings');
+  assert.equal(await panelTab.evaluate('localStorage.model + localStorage.effort'), 'opushigh');
+});
+
 test('reopened panel continues the application', async () => {
   bridge.say('Hi there');
   const app = bridge.app;
   await chrome.send('Target.closeTarget', { targetId: panelTab.targetId });
   await until(() => bridge.act({ do: 'snapshot' }).then(() => false, e => /not open/.test(e.message)), 'the panel to close');
   panelTab = await openPanel();
+  assert.equal(await panelTab.evaluate('document.getElementById("model").value + document.getElementById("effort").value'), 'opushigh');
   assert.equal(await panelTab.evaluate('document.getElementById("chat").innerText.replace(/\\s+/g, " ")'), 'hello Hi there');
   await look();
   assert.equal(bridge.app.tabId, app.tabId);

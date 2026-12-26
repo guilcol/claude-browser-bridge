@@ -110,6 +110,7 @@ for (const [label, value, shown] of [
   ['Graduation', 'March 26, 2027', 'March 26, 2027'],
   ['Degree', "Master's", "Master's"],
   ['City', 'Portland, Oregon', 'Portland, Oregon'],
+  ['Statements that apply to you', 'Not a contractor', 'Not a contractor'],
   ['Portfolio', 'sam.example.com', 'sam.example.com'],
 ]) test(`fill ${label} with ${value}`, async () => {
   const r = await fill(label, value);
@@ -125,6 +126,7 @@ test('failed fills say why and clean up', async () => {
     ['Country', 'France', /no single option/],
     ['Degree', 'Diploma', /Options: Bachelor's/],
     ['City', 'Portland', /no single option/],
+    ['Statements that apply to you', 'I was never one', /Options: Not a contractor \| Former contractor/],
     ['Interview date', '2026-03-14', /read-only/],
     ['Initials', 'ABCDE', /limit is 3/],
     ['Available from', '03/04/2026', /YYYY-MM-DD/],
@@ -155,6 +157,12 @@ test('helper steps: dropdown without ARIA', async () => {
   await look();
   await run({ do: 'click', id: get('Senior').id });
   assert.equal((await run({ do: 'check', id, value: 'Senior' })).ok, true);
+});
+
+test('click waits for a slow list', async () => {
+  await run({ do: 'click', id: get('Open the list for Statements that apply to you').id });
+  await look();
+  assert.deepEqual(snap.items.filter(i => i.kind === 'option').map(i => i.label), ['Not a contractor', 'Former contractor']);
 });
 
 test('type and press', async () => {
