@@ -107,7 +107,7 @@ test('reopened panel continues the application', async () => {
   await until(() => bridge.act({ do: 'snapshot' }).then(() => false, e => /not open/.test(e.message)), 'the panel to close');
   panelTab = await openPanel();
   assert.equal(await panelTab.evaluate('document.getElementById("model").value + document.getElementById("effort").value'), 'opushigh');
-  assert.equal(await panelTab.evaluate('document.getElementById("chat").innerText.replace(/\\s+/g, " ")'), 'hello Hi there');
+  assert.equal(await panelTab.evaluate('document.getElementById("chat").innerText.replace(/\\s+/g, " ")'), 'hello Full name ✓ Degree ✓ LinkedIn ✓ Hi there');
   await look();
   assert.equal(bridge.app.tabId, app.tabId);
   assert.equal(get('Full name').value, 'Sam Rivera');

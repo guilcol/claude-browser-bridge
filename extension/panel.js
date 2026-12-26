@@ -119,12 +119,12 @@ const handlers = {
     const tab = app && await chrome.tabs.get(app.tabId).catch(() => null);
     send({ type: 'result', id, result, ...(tab && { tab: about(tab) }) });
   },
-  say({ text, me }) { addMessage(text, me); },
+  say({ text, me, pill }) { addMessage(text, me, pill); },
   status(m) {
     working = m.working;
     statusText = m.text || '';
     if ('app' in m) app = m.app;
-    if (m.chat) { $('chat').replaceChildren(); m.chat.forEach(c => addMessage(c.text, c.me)); }
+    if (m.chat) { $('chat').replaceChildren(); m.chat.forEach(c => addMessage(c.text, c.me, c.pill)); }
     render();
     showTab();
   },
@@ -148,8 +148,10 @@ function connect() {
 
 // ---------- the interface ----------
 
-function addMessage(text, me) {
-  const div = Object.assign(document.createElement('div'), { className: 'msg' + (me ? ' me' : ''), textContent: text });
+function addMessage(text, me, pill) {
+  const div = document.createElement('div');
+  if (pill) div.append(Object.assign(document.createElement('span'), { className: 'pill', textContent: `${text} ✓` }));
+  else Object.assign(div, { className: 'msg' + (me ? ' me' : ''), textContent: text });
   $('chat').append(div);
   div.scrollIntoView({ block: 'nearest' });
 }
