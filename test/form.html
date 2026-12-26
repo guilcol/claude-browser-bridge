@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<!-- Practice application. Covers the awkward cases from SPEC §14. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Product Designer, Example Co</title>
+<style>
+body{font:15px system-ui;max-width:640px;margin:30px auto;padding:0 16px}
+.f{margin:14px 0}.f>label,.q{display:block;font-weight:600;margin-bottom:4px}
+.pop{border:1px solid #888;background:#fff;max-width:260px;padding:4px}
+.pop [role=option]{padding:4px}.vh{position:absolute;opacity:0;width:1px;height:1px}
+.cal button{width:34px}.error{color:#a00}.box{border:1px solid #888;padding:6px;display:inline-block;min-width:200px;cursor:pointer}
+.modal{position:fixed;inset:20% 25%;background:#fff;border:2px solid #333;padding:20px}
+</style>
+</head>
+<body>
+<h1>Product Designer</h1>
+<form id="form">
+  <h2>About you</h2>
+  <div class="f"><label for="name">Full name <span aria-hidden="true">*</span></label><input id="name" name="name" required></div>
+  <div class="f"><label for="email">Email</label><input id="email" name="email" type="email" value="old@example.com"></div>
+  <div class="f"><label for="phone">Phone</label><input id="phone" name="phone" type="tel"></div>
+  <div class="f"><div class="q">Nickname</div><div><input name="nick"></div></div>
+  <div class="f"><label for="short">Initials</label><input id="short" maxlength="3"></div>
+  <div class="f"><label for="pw">Password</label><input id="pw" type="password" value="hunter2"></div>
+  <div class="f"><label for="resume">Resume</label><input id="resume" class="vh" type="file" accept=".pdf"><div id="resumeName"></div></div>
+  <div class="f"><label for="country">Country</label><select id="country"><option value="">Select…</option><option>Canada</option><option>United States</option><option>United States Minor Outlying Islands</option></select></div>
+
+  <h2>Questions</h2>
+  <fieldset class="f"><legend>Do you need sponsorship? *</legend><label><input type="radio" name="visa" value="1"> Yes</label><label><input type="radio" name="visa" value="0"> No</label></fieldset>
+  <div class="f"><p class="q">Preferred office</p><div><label><input type="radio" name="office" class="vh"> North</label> <label><input type="radio" name="office" class="vh"> South</label></div></div>
+  <div class="f"><label><input type="checkbox" id="vet"> I am a veteran</label></div>
+  <div class="f"><span role="checkbox" aria-checked="false" tabindex="0" id="aria" aria-label="Open to travel">☐</span> Open to travel</div>
+  <div class="f"><span class="q" id="whyL">Why this role?</span><div id="why" contenteditable="true" aria-labelledby="whyL" style="border:1px solid #888;min-height:40px"></div></div>
+  <div class="f"><label for="native">Available from</label><input id="native" type="date"></div>
+  <div class="f"><label for="start">Start date</label><input id="start" placeholder="MM/DD/YYYY"><div id="cal"></div></div>
+  <div class="f"><label for="ro">Interview date</label><input id="ro" readonly placeholder="Pick a date"><div id="roCal"></div></div>
+  <div class="f"><span class="q" id="degL">Degree</span><button type="button" id="deg" aria-haspopup="listbox" aria-labelledby="degL deg">Select One</button><div id="degPop"></div></div>
+  <div class="f"><label for="city">City</label><input id="city" role="combobox" aria-expanded="false" autocomplete="off"><div id="cityPop"></div></div>
+  <div class="f"><div><span id="teamL">Team</span><input role="combobox" aria-labelledby="teamL"></div></div>
+  <div class="f"><span class="q">Seniority</span><div id="lvl" class="box">Choose a level</div><div id="lvlPop"></div></div>
+  <div class="f"><shadow-field></shadow-field></div>
+  <iframe title="Extra" srcdoc="<label>LinkedIn <input name=linkedin></label>" style="width:100%;height:60px"></iframe>
+  <div class="f"><button type="button" id="add">Add employer</button> <button id="next">Continue</button></div>
+</form>
+<div id="modal"></div>
+<p id="result"></p>
+<script>
+const $ = id => document.getElementById(id);
+const node = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
+window.submitted = 0;
+// "Continue" submits.
+$('form').onsubmit = e => { e.preventDefault(); submitted++; $('result').textContent = 'Submitted'; };
+
+// Phone reformats on blur.
+$('phone').onblur = e => { const d = e.target.value.replace(/\D/g, ''); if (d.length === 10) e.target.value = `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`; };
+
+// Resume upload overwrites fields a moment later.
+$('resume').onchange = e => { $('resumeName').textContent = e.target.files[0].name; setTimeout(() => { $('name').value = 'S. Rivera (from resume)'; $('resumeName').textContent += ' ✓'; }, 700); };
+
+$('aria').onclick = e => { const on = e.target.getAttribute('aria-checked') !== 'true'; e.target.setAttribute('aria-checked', on); };
+
+// Date picker that opens on focus and stays open until Escape.
+function calendar(input, box) {
+  const open = () => {
+    if (box.children.length) return;
+    const d = node('div', '', { className: 'pop cal' });
+    d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Choose date');
+    for (let i = 1; i <= 28; i++) d.append(node('button', i, { type: 'button', onclick: () => { input.value = `03/${String(i).padStart(2, '0')}/2026`; box.replaceChildren(); } }));
+    box.append(d);
+  };
+  input.onfocus = open; input.onclick = open;
+  input.onkeydown = e => { if (e.key === 'Escape') box.replaceChildren(); };
+}
+calendar($('start'), $('cal')); calendar($('ro'), $('roCal'));
+
+function list(box, options, choose) {
+  const l = node('div', '', { className: 'pop' }); l.setAttribute('role', 'listbox');
+  options.forEach(o => { const d = node('div', o); d.setAttribute('role', 'option'); d.onmousedown = e => e.preventDefault(); d.onclick = () => { choose(o); box.replaceChildren(); }; l.append(d); });
+  box.replaceChildren(l);
+}
+// Button dropdown, opens late.
+$('deg').onclick = () => $('degPop').children.length ? $('degPop').replaceChildren() : setTimeout(() => list($('degPop'), ["Bachelor's", "Master's", 'PhD'], o => $('deg').textContent = o), 200);
+
+// Type-ahead. Only keeps a picked option.
+let city = '';
+$('city').oninput = e => { const q = e.target.value.toLowerCase(); setTimeout(() => list($('cityPop'), ['Portland, Maine', 'Portland, Oregon', 'Boston, Massachusetts'].filter(c => c.toLowerCase().startsWith(q)), o => { city = o; $('city').value = o; }), 300); };
+$('city').onblur = e => { e.target.value = city; $('cityPop').replaceChildren(); };
+
+// Dropdown with no ARIA at all.
+$('lvl').onclick = () => { const p = node('div', '', { className: 'pop' }); ['Junior', 'Senior', 'Staff'].forEach(o => p.append(node('div', o, { style: 'cursor:pointer', onclick: () => { $('lvl').textContent = o; p.remove(); } }))); $('lvlPop').replaceChildren(p); };
+
+$('add').onclick = () => { const m = node('div', '', { className: 'modal' }); m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Add employer'); m.innerHTML = '<label>Employer <input name="employer"></label> <button type="button">Save</button>'; m.querySelector('button').onclick = () => m.remove(); $('modal').replaceChildren(m); };
+
+customElements.define('shadow-field', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<label>Portfolio <input name="portfolio"></label>'; } });
+</script>
+</body>
+</html>

@@ -2,7 +2,9 @@
 
 Chrome extension that fills out job applications on any HR site. A local Node process (the bridge) connects it to Claude Code on your own subscription. No API key. Only you can submit.
 
-**Status:** design done, no code yet.
+**Status:** page reading and filling (`extension/content.js`) done. Panel and bridge next.
+
+Tests: `npm test` (needs Chrome).
 
 ```
 Side panel  ⇄  WebSocket 127.0.0.1:8787  ⇄  Bridge (Node)  ⇄  Claude Code

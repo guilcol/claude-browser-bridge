@@ -4,7 +4,9 @@ Chrome extension + local Node bridge that fills job applications using Claude Co
 
 ## Status
 
-Design only as of 2026-12-25: no code, no `package.json`. Next: SPEC §14 step 1, `content.js`. Update this section as steps land.
+SPEC §14 step 1 done (2026-12-25): `extension/content.js`, tested on `test/form.html`, not yet on real job sites. Next: step 2, panel and bridge connected.
+
+Test with `npm test` (headless Chrome, no packages; `CHROME` env var overrides the browser path). Update this section as steps land.
 
 ## Read first
 

@@ -32,6 +32,9 @@ knowledge/          git-ignored
   resume.pdf        any PDF, DOCX, TXT or MD
   answers.md        saved answers, editable by hand
   notes.md          text added by the user or Claude, editable by hand
+test/
+  form.html         practice application
+  content.test.js   runs content.js on it in headless Chrome
 package.json
 ```
 
@@ -93,6 +96,8 @@ Every page action returns the value now shown, the page diff and any ledger chan
 
 `fill` returns `filled` or `failed` for each field, plus one page diff for the whole call, so Claude sees any new fields. It never returns the steps in between.
 
+Dates are sent as `YYYY-MM-DD`. `content.js` converts them to the format the field shows.
+
 ## 4. The loop
 
 Claude Code runs it.
@@ -110,6 +115,7 @@ Claude calls a tool
 ### Inside `fill`
 
 1. **Simple pass.** Try every field in order, settling and checking after each (section 9). Most fields end here.
+   Dropdowns built without ARIA show up as plain clickable elements, not fields. `fill` skips the simple pass for these and sends them to the helper. The check compares the element's text.
 2. **Clean up.** When a field fails, close any popup it opened and restore its old value, then go on to the next field.
 3. **Helper pass.** Take a new snapshot and hand each failed field that still exists to a helper, one at a time.
 4. **Return** the results. If the page navigates, stop and report the remaining fields as failed.
@@ -138,6 +144,7 @@ A separate, short `query()` in `helper.js`, new for each field.
 - IDs are frame number and element number. An element keeps its ID for as long as it exists.
 - Each line has the type, label, section, value, options, required state and error message.
 - Includes native controls, ARIA widgets, `contenteditable` and clickable elements, in every iframe and shadow root.
+- A radio group is one field with options. Each option also has its own ID for the helper to click.
 - Skips invisible elements, except file, checkbox and radio inputs with a visible label.
 - Skips password fields and reports only "login form present".
 
@@ -195,6 +202,7 @@ A refused click tells Claude to stop and send the user to Review. Only the user'
 - **Text and date pickers:** set the value in the format the field shows, fire `input` and `change`, then blur.
 - **Native dropdowns, radios, checkboxes:** select the matching option.
 - **Custom dropdowns:** click to open, type the value if there is a text box, then click the matching option.
+- **Matching options:** exact text first, then text that starts the same. If no option or several fit, the field fails and goes to the helper.
 - **Clicks:** fire the full pointer and mouse sequence.
 - **Files:** the bridge sends the file as base64, and `content.js` attaches it through `DataTransfer`.
 - **Check:** compare the value sent with the value shown, ignoring case, spaces and punctuation. A mismatch goes to the helper. If the helper fails too, the field is marked failed and Claude asks the user to set it.
