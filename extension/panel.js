@@ -161,7 +161,9 @@ function render() {
   $('status').textContent = statusText || (working ? 'Working…' : 'Ready');
   $('status').className = connected ? '' : 'block';
   $('go').textContent = working ? '■ Stop' : 'Send';
-  $('go').disabled = $('new').disabled = !connected;
+  $('go').disabled = $('new').disabled = $('start').disabled = !connected;
+  $('begin').hidden = !!app;
+  $('send').hidden = !app;
 }
 $('send').onsubmit = async e => {
   e.preventDefault();
@@ -174,6 +176,15 @@ $('send').onsubmit = async e => {
   if (!tab) return;
   app = about(tab);
   send({ type: 'chat', text, tab: app });
+};
+$('start').onclick = async () => {
+  if (!connected) return;
+  const tab = await targetTab();
+  if (!tab) return;
+  app = about(tab);
+  render();
+  $('text').focus();
+  send({ type: 'begin', tab: app });
 };
 $('new').onclick = () => { send({ type: 'start', fresh: true }); };
 

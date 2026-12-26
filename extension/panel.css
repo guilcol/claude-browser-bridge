@@ -177,18 +177,39 @@ h1 {
   opacity: 0;
 }
 
-#settings,
+[hidden] {
+  display: none !important;
+}
+
+#settings {
+  display: flex;
+  gap: var(--space-2);
+}
+
+#begin {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+#begin p {
+  margin: 0;
+  font-size: var(--text-lg);
+  color: var(--muted);
+}
+
+#start {
+  padding: var(--space-3) 48px;
+  font-size: var(--text-lg);
+}
+
 form {
   display: flex;
   gap: var(--space-2);
   background: var(--surface);
-}
-
-#settings {
-  padding: var(--space-2) var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--line);
-}
-
-form {
-  padding: var(--space-2) var(--space-4) var(--space-3);
 }

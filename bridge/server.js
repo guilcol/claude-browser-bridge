@@ -54,6 +54,9 @@ export class Panel {
       this.app = m.tab;
       this.say(m.text, true);
       this.on.chat?.(m.text);
+    } else if (m.type === 'begin') {
+      this.app = m.tab;
+      this.on.chat?.('Fill this application.');  // hidden: not shown in the chat
     } else if (m.type === 'settings') {
       if (!MODELS.includes(m.model) || !EFFORTS.includes(m.effort)) return;
       this.settings = { model: m.model, effort: m.effort };

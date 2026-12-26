@@ -11,15 +11,19 @@
     <div><h1 id="title"></h1><div class="muted" id="site"></div></div>
     <button id="new" title="Start a new application on the current tab">New</button>
   </header>
+  <div id="settings">
+    <select id="model" aria-label="Model"><option value="haiku">Haiku</option><option value="sonnet" selected>Sonnet</option><option value="opus">Opus</option></select>
+    <select id="effort" aria-label="Effort"><option value="low">Low effort</option><option value="medium" selected>Medium effort</option><option value="high">High effort</option><option value="xhigh">Extra high effort</option><option value="max">Max effort</option></select>
+  </div>
   <div id="status" role="status"></div>
   <div id="chat" aria-live="polite"></div>
   <div id="ticker"></div>
+  <div id="begin" hidden>
+    <p>Let's start fillin'!</p>
+    <button class="main" id="start">Start</button>
+  </div>
 </main>
-<div id="settings">
-  <select id="model" aria-label="Model"><option value="haiku">Haiku</option><option value="sonnet" selected>Sonnet</option><option value="opus">Opus</option></select>
-  <select id="effort" aria-label="Effort"><option value="low">Low effort</option><option value="medium" selected>Medium effort</option><option value="high">High effort</option><option value="xhigh">Extra high effort</option><option value="max">Max effort</option></select>
-</div>
-<form id="send">
+<form id="send" hidden>
   <input id="text" aria-label="Message" placeholder="Message the agent" autocomplete="off">
   <button class="main" id="go">Send</button>
 </form>
