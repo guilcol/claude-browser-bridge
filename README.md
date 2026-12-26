@@ -2,7 +2,7 @@
 
 Chrome extension that fills out job applications on any HR site. A local Node process (the bridge) connects it to Claude Code on your own subscription. No API key. Only you can submit.
 
-**Status:** the extension and bridge can read and fill pages. Claude is not connected yet, so chat takes test commands: `read`, `fill 0-12 some value`, `click 0-12`.
+**Status:** Claude fills forms and asks about what it doesn't know. Review, field pills and the Knowledge tab are not built yet. **Check the form yourself before you submit.**
 
 Tests: `npm test` (needs Chrome, and the bridge stopped).
 
@@ -20,8 +20,8 @@ Content script on the page
 
 ## Running
 
-1. Log in to Claude Code (not needed yet)
-2. `npm install`, then `npm start`
+1. Log in to Claude Code
+2. `npm install`, put your resume and other files (PDF, DOCX, TXT, MD) in `knowledge/`, then `npm start`
 3. Chrome → `chrome://extensions` → Developer mode → Load unpacked → `extension/`
 4. Click the extension icon on a job page to open the panel. For local files such as `test/form.html`, turn on "Allow access to file URLs" in the extension's details
-5. Add your resume and other info in the Knowledge tab, or drop files into `knowledge/` (not built yet)
+5. Type something like "fill this out"

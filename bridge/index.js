@@ -1,24 +1,99 @@
+// Starts the bridge and runs one Claude session per application.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createSdkMcpServer, query } from '@anthropic-ai/claude-agent-sdk';
+import { Knowledge } from './knowledge.js';
 import { Panel } from './server.js';
-import { format } from './page.js';
+import { createTools } from './tools.js';
 
-// Until Claude is connected (step 3), chat takes plain commands for trying real pages.
-const HELP = 'Claude is not connected yet. Commands:\nread\nfill 0-12 some value\nclick 0-12';
+const PROMPT = readFileSync(new URL('prompt.md', import.meta.url), 'utf8');
+const knowledge = new Knowledge(process.env.KNOWLEDGE_DIR || fileURLToPath(new URL('../knowledge', import.meta.url)));
+
+let session = null;
+
+function fatal(message) {
+  panel.say(message);
+  console.error(message);
+  setTimeout(() => process.exit(1), 200);
+}
+
+async function startSession() {
+  const state = { stopped: false, stops: 0, filled: false };
+  const tools = createTools(panel, knowledge, state);
+  const allowedTools = tools.map(t => `mcp__page__${t.name}`);
+  const { text, unreadable } = await knowledge.load();
+  if (unreadable.length) panel.say(`No readable text in ${unreadable.join(', ')}.`);
+
+  const queue = [];
+  let wake = () => {};
+  async function* messages() {
+    while (true) {
+      while (queue.length) yield { type: 'user', message: { role: 'user', content: queue.shift() }, parent_tool_use_id: null };
+      await new Promise(r => { wake = r; });
+    }
+  }
+
+  const env = { ...process.env };
+  for (const name of Object.keys(env)) if (name.toUpperCase() === 'ANTHROPIC_API_KEY') delete env[name];
+
+  const claude = query({
+    prompt: messages(),
+    options: {
+      model: 'sonnet',
+      systemPrompt: `${PROMPT}\n# Today\n\n${new Date().toLocaleDateString('sv')}\n\n# Knowledge files\n\n${text || '(none yet)'}`,
+      mcpServers: { page: createSdkMcpServer({ name: 'page', tools, alwaysLoad: true }) },
+      strictMcpConfig: true,  // keeps out connectors from the user's claude.ai account
+      allowedTools,
+      tools: [],
+      settingSources: [],
+      persistSession: false,
+      env,
+    },
+  });
+  const me = {
+    send(text) { state.stopped = false; queue.push(text); wake(); },
+    stop() { state.stopped = true; state.stops++; return claude.interrupt().catch(() => {}); },
+    close() { state.stopped = true; state.stops++; claude.close(); },
+  };
+
+  (async () => {
+    let failed = false;  // an error was already shown this turn
+    try {
+      for await (const m of claude) {
+        if (session !== me) return;
+        if (m.type === 'system' && m.subtype === 'init') {
+          const extra = m.tools.filter(t => !allowedTools.includes(t));
+          if (extra.length) return fatal(`Stopped: Claude has tools it should not have (${extra.join(', ')}).`);
+          if (m.apiKeySource !== 'none') return fatal('Stopped: an API key is in use. Log in to Claude Code with your subscription.');
+        } else if (m.type === 'assistant') {
+          failed ||= !!m.error;
+          if (m.error === 'authentication_failed') panel.say('Log in to Claude Code, then restart the bridge');
+          else for (const block of m.message.content) if (block.type === 'text' && block.text.trim()) panel.say(block.text.trim());
+        } else if (m.type === 'result') {
+          if (m.is_error && !failed && !state.stopped) panel.say(m.errors?.join('\n') || m.result || 'Something went wrong.');
+          failed = false;
+          panel.status(false);
+        }
+      }
+    } catch (e) {
+      if (session === me) panel.say(`Claude stopped: ${e.message}`);
+    }
+    if (session === me) { session = null; panel.status(false); }
+  })();
+  return me;
+}
 
 const panel = new Panel({
   async chat(text) {
-    const [, command, id, value = ''] = text.match(/^(\w+)\s*(\d+-\d+)?\s*([\s\S]*)$/) || [];
     panel.status(true);
     try {
-      if (command === 'read') panel.say(format(await panel.snapshot()));
-      else if (command === 'click' && id) panel.say(JSON.stringify(await panel.act({ do: 'click', id })));
-      else if (command === 'fill' && id) {
-        const result = await panel.act({ do: 'fill', id, value });
-        if (!result.ok) await panel.act({ do: 'cleanup', id });
-        panel.say(JSON.stringify(result));
-      } else panel.say(HELP);
-    } catch (e) { panel.say(e.message); }
-    panel.status(false);
+      session ??= await startSession();
+      session.send(text);
+    } catch (e) { panel.say(e.message); panel.status(false); }
   },
+  stop() { session?.stop(); },
+  closed() { if (panel.working) session?.stop(); },
+  fresh() { session?.close(); session = null; panel.working = false; },
 });
 
 panel.server.on('listening', () => console.log('Bridge running. Open the side panel in Chrome.'));

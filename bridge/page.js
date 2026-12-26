@@ -1,4 +1,4 @@
-// Turns a snapshot into the lines Claude reads. The page diff, ledger and submit guard go here too (step 4).
+// Turns a snapshot into the lines Claude reads, and guards the submit button. The page diff and ledger go here too (step 4).
 
 export function line(item) {
   const parts = [`[${item.id}] ${item.kind} ${JSON.stringify(item.label)}`];
@@ -25,4 +25,16 @@ export function format(page) {
   if (page.login) lines.push('login form present');
   if (page.captcha) lines.push('CAPTCHA present');
   return lines.join('\n');
+}
+
+// Why this click is refused, or '' if it is fine. Only the user submits.
+export function refusal(item, page, hasFilled) {
+  if (!['button', 'link', 'clickable', 'tab'].includes(item.kind)) return '';
+  const label = item.label.toLowerCase();
+  if (/\b(submit|send|finish)\b|\bcomplete (my |the |your )?application\b/.test(label)) return 'it submits the application';
+  if (/\b(apply|start application)\b/.test(label)) return hasFilled ? 'it may submit the application' : '';
+  if (!item.submit) return '';
+  const step = page.text?.match(/\b(?:step|page)\s+(\d+)\s*(?:of|\/)\s*(\d+)/i);
+  if (step) return +step[1] < +step[2] ? '' : 'this is the last step';
+  return /\b(next|continue|proceed)\b/.test(label) ? '' : 'it may submit the application';
 }

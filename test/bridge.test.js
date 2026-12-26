@@ -1,0 +1,75 @@
+// Submit guard, knowledge files and tools, without Chrome or Claude.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Knowledge } from '../bridge/knowledge.js';
+import { refusal } from '../bridge/page.js';
+import { createTools } from '../bridge/tools.js';
+
+const temp = t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'knowledge-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+};
+
+test('submit guard', () => {
+  const check = (label, { submit = true, kind = 'button', text = '', filled = true } = {}) => !!refusal({ kind, label, submit }, { text }, filled);
+  for (const label of ['Submit', 'Submit application', 'Send', 'Finish', 'Complete application', 'Apply', 'Save', '']) assert.equal(check(label), true, label);
+  for (const label of ['Submit application', 'Send application']) assert.equal(check(label, { submit: false, kind: 'clickable', filled: false }), true, label);
+  for (const label of ['Next', 'Save and continue']) assert.equal(check(label), false, label);
+  assert.equal(check('Add employer', { submit: false }), false);
+  assert.equal(check('Apply now', { filled: false }), false);
+  assert.equal(check('Save', { text: 'Step 2 of 3' }), false);
+  assert.equal(check('Continue', { text: 'Step 3 of 3' }), true);
+  assert.equal(check('Submit', { text: 'Step 1 of 3' }), true);
+});
+
+test('answers replace older ones, company answers stay apart', t => {
+  const dir = temp(t), k = new Knowledge(dir);
+  k.saveAnswer({ question: 'Need a visa?', answer: 'Yes', site: 'a.com' });
+  k.saveAnswer({ question: 'Why us?', answer: 'Tools\n## and more', company: 'Example Co' });
+  k.saveAnswer({ question: 'need a visa', answer: 'No', site: 'b.com' });
+  k.saveAnswer({ question: 'Why us?', answer: 'General' });
+  const text = fs.readFileSync(path.join(dir, 'answers.md'), 'utf8').replace(/\d{4}-\d\d-\d\d/g, 'DATE');
+  assert.equal(text, '## need a visa\nNo\n_DATE, b.com_\n\n## Why us? (Example Co only)\nTools\n### and more\n_DATE_\n\n## Why us?\nGeneral\n_DATE_\n');
+});
+
+test('reads files as text and only uploads from the folder', async t => {
+  const dir = temp(t), k = new Knowledge(dir);
+  const pdf = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 44>>stream\nBT /F1 18 Tf 10 50 Td (Sam Rivera CV) Tj ET \nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>';
+  fs.writeFileSync(path.join(dir, 'resume.pdf'), pdf);
+  fs.writeFileSync(path.join(dir, 'broken.docx'), 'nope');
+  fs.writeFileSync(path.join(dir, 'photo.png'), 'x');
+  k.saveNote('Lives in\nBoston');
+  const { text, unreadable } = await k.load();
+  assert.match(text, /<file name="resume.pdf">\s*Sam Rivera CV/);
+  assert.match(text, /- Lives in Boston/);
+  assert.deepEqual(unreadable, ['broken.docx']);
+  assert.equal(k.upload('resume.pdf').type, 'application/pdf');
+  assert.throws(() => k.upload('../package.json'), /no file/);
+});
+
+test('tools report failures, check sources, refuse submit and stop', async t => {
+  const k = new Knowledge(temp(t)), state = { stopped: false, stops: 0, filled: false }, acts = [];
+  const panel = {
+    text: 'Hello',
+    app: { url: 'https://jobs.example.com/1' },
+    async act(a) { acts.push(a); if (a.do === 'click') this.text = 'Hello\nEmail is invalid'; return a.id === '0-2' ? { ok: false, reason: 'no single option matches' } : { ok: true, shown: a.value }; },
+    async snapshot() { return { title: 'Job', url: 'u', text: this.text, items: [{ id: '0-8', kind: 'button', label: 'Next' }, { id: '0-9', kind: 'button', label: 'Submit', submit: true }] }; },
+  };
+  const tools = Object.fromEntries(createTools(panel, k, state).map(x => [x.name, async args => (await x.handler(args)).content[0].text]));
+  const out = await tools.fill({ fields: [{ id: '0-1', value: 'a', source: 'user' }, { id: '0-2', value: 'b', source: 'user' }, { id: '0-3', value: 'c', source: 'made up' }] });
+  assert.match(out, /\[0-1\] filled, shows "a"\n\[0-2\] failed: no single option matches\n\[0-3\] failed: unknown source/);
+  assert.deepEqual(acts.map(a => `${a.do} ${a.id}`), ['fill 0-1', 'fill 0-2', 'cleanup 0-2']);
+  assert.match(await tools.click({ id: '0-9' }), /refused/);
+  assert.equal(acts.length, 3);
+  assert.match(await tools.click({ id: '0-8' }), /New page text[^\n]*\nEmail is invalid$/);
+  // Stop, then a new message, while a field is being filled.
+  const act = panel.act;
+  panel.act = a => { state.stops++; return act.call(panel, a); };
+  assert.match(await tools.fill({ fields: [{ id: '0-4', value: 'a', source: 'user' }, { id: '0-5', value: 'b', source: 'user' }] }), /\[0-4\] filled.*\n\[0-5\] not tried/);
+  state.stopped = true;
+  assert.match(await tools.read_page({}), /stopped/);
+});

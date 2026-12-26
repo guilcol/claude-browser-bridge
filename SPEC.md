@@ -26,6 +26,7 @@ bridge/
   index.js          starts everything, Claude session
   server.js         WebSocket connection to the panel
   tools.js          the tools Claude can call
+  knowledge.js      reads knowledge files, saves answers and notes
   helper.js         helper agent for one stubborn field
   page.js           page diff, ledger, submit guard
   prompt.md         system prompt
@@ -37,6 +38,7 @@ test/
   form.html         practice application
   content.test.js   runs content.js on it in headless Chrome
   extension.test.js the real extension with the real bridge connection
+  bridge.test.js    submit guard, knowledge and tools, without Chrome
   chrome.js         starts headless Chrome for the tests
 package.json
 ```
@@ -63,8 +65,11 @@ One Agent SDK `query()` per application, with streaming input so chat messages c
 | `allowedTools` | Those tools only |
 | `tools` | `[]`, which turns off Bash, file access and all other built-ins |
 | `settingSources` | `[]` |
-| `pathToClaudeCodeExecutable` | The locally installed `claude` |
+| `strictMcpConfig` | `true`, which keeps out connectors from the claude.ai account |
+| `persistSession` | `false`, so no transcript is saved to disk |
 | `env` | Current environment without `ANTHROPIC_API_KEY` |
+
+The SDK runs its own copy of Claude Code, which uses the same login as the installed one.
 
 **Startup check:** the bridge reads the session's init message and exits if it lists any tool other than ours, or if an API key is in use.
 
@@ -92,6 +97,8 @@ One Agent SDK `query()` per application, with streaming input so chat messages c
 | `upload(id, file, source)` | Attaches a file from `knowledge/` |
 | `save_answer(question, answer, company?)` | Adds to or updates `answers.md` |
 | `save_note(text)` | Adds a fact the user stated to `notes.md` |
+
+`click` also returns any new page text, such as errors and confirmations.
 
 `source` is a knowledge file name (including `answers.md` and `notes.md`) or `user`. Review displays it.
 
@@ -195,6 +202,7 @@ Code in the bridge, not a prompt.
 
 - Refuses clicks on buttons labeled submit, send or finish application.
 - Refuses any submit-type button when the page shows no later step.
+- A later step means the button says next, continue or proceed, or the page says "Step 2 of 3". "Step 3 of 3" counts as the last step, whatever the button says.
 - Refuses Enter in a single-line field unless a popup is open.
 - Allows "Apply" only before any field has been filled.
 
@@ -271,9 +279,9 @@ Closing the panel pauses the work. The bridge keeps the session, so reopening th
 
 1. `content.js`: snapshot and actions, tried from the console
 2. Panel and bridge connected
-3. Claude session and tools
-4. Page diff, submit guard, ledger and helper
-5. Knowledge (tab and tools) and Review
+3. Claude session, tools, submit guard and reading `knowledge/`
+4. Page diff, ledger and helper
+5. Knowledge tab, Review and select elements
 6. Try Greenhouse, Lever, Ashby, Workday and iCIMS
 
 **Test page:** one local HTML file with a date picker, a custom dropdown, a modal, an iframe, fields overwritten after upload, and a "Continue" button that submits.
