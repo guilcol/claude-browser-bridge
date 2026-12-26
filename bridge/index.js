@@ -82,7 +82,7 @@ async function startSession() {
         } else if (m.type === 'result') {
           if (m.is_error && !failed && !state.stopped) panel.say(m.errors?.join('\n') || m.result || 'Something went wrong.');
           const n = panel.filledCount || 0;
-          if (n) panel.say(`Filled ${n} field${n === 1 ? '' : 's'}`);
+          if (n) panel.note(`Filled ${n} field${n === 1 ? '' : 's'}`);
           panel.filledCount = 0;
           log('turn', `ended${state.stopped ? ', stopped' : ''}${m.is_error ? `, ${m.subtype}` : ''}`);
           failed = false;

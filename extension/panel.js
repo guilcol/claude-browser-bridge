@@ -119,13 +119,13 @@ const handlers = {
     const tab = app && await chrome.tabs.get(app.tabId).catch(() => null);
     send({ type: 'result', id, result, ...(tab && { tab: about(tab) }) });
   },
-  say({ text, me }) { addMessage(text, me); },
+  say({ text, me, note }) { addMessage(text, me, note); },
   filled({ text }) { tick(`✓ ${text}`); },
   status(m) {
     working = m.working;
     statusText = m.text || '';
     if ('app' in m) app = m.app;
-    if (m.chat) { $('chat').replaceChildren(); m.chat.forEach(c => addMessage(c.text, c.me)); }
+    if (m.chat) { $('chat').replaceChildren(); m.chat.forEach(c => addMessage(c.text, c.me, c.note)); }
     render();
     showTab();
   },
@@ -152,8 +152,8 @@ function tick(text) {
   clearTimeout(tickTimer);
   tickTimer = setTimeout(() => { t.className = 'gone'; }, 2000);
 }
-function addMessage(text, me) {
-  const div = Object.assign(document.createElement('div'), { className: 'msg' + (me ? ' me' : ''), textContent: text });
+function addMessage(text, me, note) {
+  const div = Object.assign(document.createElement('div'), { className: note ? 'note' : 'msg' + (me ? ' me' : ''), textContent: text });
   $('chat').append(div);
   div.scrollIntoView({ block: 'nearest' });
 }

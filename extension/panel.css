@@ -161,6 +161,11 @@ h1 {
   background: var(--soft);
 }
 
+.note {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
 #ticker {
   min-height: 1.4em;
   font-size: var(--text-sm);
