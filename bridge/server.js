@@ -71,7 +71,7 @@ export class Panel {
 
   say(text, me = false) { this.on.log?.(me ? 'user' : 'claude', text); this.chat.push({ text, me }); this.#send({ type: 'say', text, me }); }
   status(working, text) { this.working = working; this.#send({ type: 'status', working, text }); }
-  filled(label) { this.chat.push({ text: label, pill: true }); this.#send({ type: 'say', text: label, pill: true }); }
+  filled(label) { this.#send({ type: 'filled', text: label }); }
   fields(fields) { this.#send({ type: 'fields', fields }); }
 
   // Runs one content.js action, e.g. { do: 'fill', id: '0-12', value: 'x' }.

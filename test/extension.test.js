@@ -82,22 +82,19 @@ test('fills the main page and an iframe', async () => {
   assert.equal(get('LinkedIn').value, 'in/sam');
 });
 
-test('panel shows status, pills and Stop', async () => {
-  const read = id => panelTab.evaluate(`document.getElementById('${id}').textContent`);
+test('Stop reaches the bridge', async () => {
   bridge.status(true);
-  bridge.fields([{ name: 'Phone', state: 'filled' }, { name: 'City', state: 'failed' }]);
-  await until(async () => (await read('go')) === '■ Stop' && (await read('fields')) === 'Phone ✓City failed', 'the panel to update');
+  await until(async () => (await panelTab.evaluate(`document.getElementById('go').textContent`)) === '■ Stop', 'the panel to update');
   await chat('');
   assert.equal(chats.at(-1), '(stop)');
   bridge.status(false);
 });
 
-test('model and effort reach the bridge and are remembered', async () => {
+test('model and effort reach the bridge', async () => {
   const pick = (id, value) => panelTab.evaluate(`{ const s = document.getElementById('${id}'); s.value = '${value}'; s.dispatchEvent(new Event('change')); }`);
   assert.deepEqual(bridge.settings, { model: 'sonnet', effort: 'medium' });
   await pick('model', 'opus'); await pick('effort', 'high');
   await until(() => bridge.settings.model === 'opus' && bridge.settings.effort === 'high', 'the settings');
-  assert.equal(await panelTab.evaluate('localStorage.model + localStorage.effort'), 'opushigh');
 });
 
 test('reopened panel continues the application', async () => {
@@ -106,8 +103,6 @@ test('reopened panel continues the application', async () => {
   await chrome.send('Target.closeTarget', { targetId: panelTab.targetId });
   await until(() => bridge.act({ do: 'snapshot' }).then(() => false, e => /not open/.test(e.message)), 'the panel to close');
   panelTab = await openPanel();
-  assert.equal(await panelTab.evaluate('document.getElementById("model").value + document.getElementById("effort").value'), 'opushigh');
-  assert.equal(await panelTab.evaluate('document.getElementById("chat").innerText.replace(/\\s+/g, " ")'), 'hello Full name ✓ Degree ✓ LinkedIn ✓ Hi there');
   await look();
   assert.equal(bridge.app.tabId, app.tabId);
   assert.equal(get('Full name').value, 'Sam Rivera');

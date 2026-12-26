@@ -119,12 +119,13 @@ const handlers = {
     const tab = app && await chrome.tabs.get(app.tabId).catch(() => null);
     send({ type: 'result', id, result, ...(tab && { tab: about(tab) }) });
   },
-  say({ text, me, pill }) { addMessage(text, me, pill); },
+  say({ text, me }) { addMessage(text, me); },
+  filled({ text }) { tick(`✓ ${text}`); },
   status(m) {
     working = m.working;
     statusText = m.text || '';
     if ('app' in m) app = m.app;
-    if (m.chat) { $('chat').replaceChildren(); m.chat.forEach(c => addMessage(c.text, c.me, c.pill)); }
+    if (m.chat) { $('chat').replaceChildren(); m.chat.forEach(c => addMessage(c.text, c.me)); }
     render();
     showTab();
   },
@@ -148,10 +149,15 @@ function connect() {
 
 // ---------- the interface ----------
 
-function addMessage(text, me, pill) {
-  const div = document.createElement('div');
-  if (pill) div.append(Object.assign(document.createElement('span'), { className: 'pill', textContent: `${text} ✓` }));
-  else Object.assign(div, { className: 'msg' + (me ? ' me' : ''), textContent: text });
+let tickTimer;
+function tick(text) {
+  const t = $('ticker');
+  t.textContent = text; t.className = '';
+  clearTimeout(tickTimer);
+  tickTimer = setTimeout(() => { t.className = 'gone'; }, 2000);
+}
+function addMessage(text, me) {
+  const div = Object.assign(document.createElement('div'), { className: 'msg' + (me ? ' me' : ''), textContent: text });
   $('chat').append(div);
   div.scrollIntoView({ block: 'nearest' });
 }
