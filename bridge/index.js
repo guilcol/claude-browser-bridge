@@ -81,6 +81,9 @@ async function startSession() {
           else for (const block of m.message.content) if (block.type === 'text' && block.text.trim()) panel.say(block.text.trim());
         } else if (m.type === 'result') {
           if (m.is_error && !failed && !state.stopped) panel.say(m.errors?.join('\n') || m.result || 'Something went wrong.');
+          const n = panel.filledCount || 0;
+          if (n) panel.say(`Filled ${n} field${n === 1 ? '' : 's'}`);
+          panel.filledCount = 0;
           log('turn', `ended${state.stopped ? ', stopped' : ''}${m.is_error ? `, ${m.subtype}` : ''}`);
           failed = false;
           panel.status(false);
