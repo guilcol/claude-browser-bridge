@@ -14,7 +14,6 @@ When a run goes wrong, read the newest file in `logs/`. It holds personal data, 
 
 - `REQUIREMENTS.md`: what, scope (§8), done criteria (§9)
 - `SPEC.md`: how. Repo layout §1, tools §3, snapshot §5, ledger §7, submit guard §8, build order §14
-- `mock-popup.html`: panel UI reference with fake data, not production code
 
 ## Stack
 

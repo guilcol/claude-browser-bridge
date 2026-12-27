@@ -16,7 +16,6 @@ Content script on the page
 
 - [REQUIREMENTS.md](REQUIREMENTS.md): what it must do, scope, done criteria
 - [SPEC.md](SPEC.md): how it's built
-- [mock-popup.html](mock-popup.html): clickable side panel mock, open in a browser
 
 ## Running
 
