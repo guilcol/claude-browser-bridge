@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let ws = null, connected = false, working = false, elsewhere = false, statusText = '';
+let slow = false;                // an action has run over a second: the page is busy
 let app = null;                  // { tabId, title, url } once an application has started
 let acting = false;              // an action is running, so a new tab is the page's doing
 const frameNumbers = new Map();  // Chrome's frame id -> our short number
@@ -110,12 +111,15 @@ const handlers = {
   async action({ id, action }) {
     let result;
     acting = true;
+    const timer = setTimeout(() => { slow = true; render(); }, 1000);
     try {
       if (!app) throw Error('no application has started');
       await chrome.tabs.get(app.tabId).catch(() => { throw Error('the application tab is closed'); });
       result = await act(action);
     } catch (e) { result = { ok: false, reason: e.message }; }
     acting = false;
+    clearTimeout(timer);
+    if (slow) { slow = false; render(); }
     const tab = app && await chrome.tabs.get(app.tabId).catch(() => null);
     send({ type: 'result', id, result, ...(tab && { tab: about(tab) }) });
   },
@@ -158,7 +162,7 @@ function addMessage(text, me, note) {
   div.scrollIntoView({ block: 'nearest' });
 }
 function render() {
-  $('status').textContent = statusText || 'Connected';
+  $('status').textContent = [statusText || 'Connected', connected && slow && 'waiting for page'].filter(Boolean).join(' · ');
   $('status').className = connected ? 'ok' : elsewhere ? 'elsewhere' : 'off';
   $('go').textContent = working ? '■ Stop' : 'Send';
   $('go').disabled = $('new').disabled = $('start').disabled = $('text').disabled = $('prompt').disabled = !connected;

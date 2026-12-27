@@ -86,7 +86,7 @@ async function startSession() {
           panel.filledCount = 0;
           log('turn', `ended${state.stopped ? ', stopped' : ''}${m.is_error ? `, ${m.subtype}` : ''}`);
           failed = false;
-          panel.status(false);
+          panel.status(false, state.stopped || m.is_error ? '' : 'Your turn');
         }
       }
     } catch (e) {
@@ -99,7 +99,7 @@ async function startSession() {
 
 const panel = new Panel({
   async chat(text) {
-    panel.status(true);
+    panel.status(true, 'Thinking');
     try {
       session ??= await startSession();
       session.send(text);
@@ -108,7 +108,7 @@ const panel = new Panel({
   stop() { log('stop', 'Stop pressed'); session?.stop(); },
   settings(settings) { session?.set(settings).catch(e => panel.say(`Could not switch: ${e.message}`)); },
   closed() { if (panel.working) { log('stop', 'panel closed'); session?.stop(); } },
-  fresh() { session?.close(); session = null; panel.working = false; logs.next(); },
+  fresh() { session?.close(); session = null; panel.working = false; panel.statusText = ''; logs.next(); },
   log,
 });
 

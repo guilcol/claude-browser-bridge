@@ -71,6 +71,8 @@ test('tools report failures, check sources, refuse submit and stop', async t => 
   const k = new Knowledge(temp(t)), state = { stopped: false, stops: 0, filled: false }, acts = [];
   const panel = {
     text: 'Hello',
+    statuses: [],
+    status(working, text) { this.statuses.push(text); },
     app: { url: 'https://jobs.example.com/1' },
     async act(a) { acts.push(a); if (a.do === 'click') this.text = 'Hello\nEmail is invalid'; return a.id === '0-2' ? { ok: false, reason: 'no single option matches' } : { ok: true, shown: a.value }; },
     async snapshot() { return { title: 'Job', url: 'u', text: this.text, items: [{ id: '0-8', kind: 'button', label: 'Next' }, { id: '0-9', kind: 'button', label: 'Submit', submit: true }] }; },
@@ -78,6 +80,7 @@ test('tools report failures, check sources, refuse submit and stop', async t => 
   const tools = Object.fromEntries(createTools(panel, k, state).map(x => [x.name, async args => (await x.handler(args)).content[0].text]));
   const out = await tools.fill({ fields: [{ id: '0-1', value: 'a', source: 'user' }, { id: '0-2', value: 'b', source: 'user' }, { id: '0-3', value: 'c', source: 'made up' }] });
   assert.match(out, /\[0-1\] filled, shows "a"\n\[0-2\] failed: no single option matches\n\[0-3\] failed: unknown source/);
+  assert.deepEqual(panel.statuses, ['Filling 3 fields', 'Thinking']);
   assert.deepEqual(acts.map(a => `${a.do} ${a.id}`), ['fill 0-1', 'fill 0-2', 'cleanup 0-2']);
   assert.match(await tools.fill({ fields: [{ id: '0-6', value: 'd', source: 'guess' }] }), /\[0-6\] filled/);
   acts.pop();
