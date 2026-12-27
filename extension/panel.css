@@ -390,10 +390,30 @@ body:not(.tab-context) #contextView,
   content: "# ";
 }
 
-.tools {
+.tools .pills {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+}
+
+/* Summary only once the group is folded: past MAX_PILLS in panel.js */
+.tools:not(.many) > summary {
+  display: none;
+}
+
+.tools > summary {
+  width: fit-content;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tools.failed > summary {
+  color: var(--dot-off);
+}
+
+.tools[open].many > summary {
+  margin-bottom: var(--space-1);
 }
 
 .pill {

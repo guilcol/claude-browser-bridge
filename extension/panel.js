@@ -133,7 +133,7 @@ const handlers = {
     send({ type: 'result', id, result, ...(tab && { tab: about(tab) }) });
   },
   say(m) { addEntry(m); },
-  tool_failed({ n }) { pills.get(n)?.classList.add('failed'); },
+  tool_failed({ n }) { const p = pills.get(n); p?.classList.add('failed'); p?.closest('.tools').classList.add('failed'); },
   filled({ text }) { tick(`✓ ${text}`); },
   context({ percent }) { showContext(percent); },
   status(m) {
@@ -168,7 +168,9 @@ function tick(text) {
   clearTimeout(tickTimer);
   tickTimer = setTimeout(() => { t.className = 'gone'; }, 2000);
 }
-// One entry per item of the bridge's chat, in order. Tool calls in a row share one group of pills.
+// One entry per item of the bridge's chat, in order. Tool calls in a row share one group of pills,
+// folded under "Made N tool calls" past MAX_PILLS.
+const MAX_PILLS = 4;
 let entries = 0;
 const pills = new Map();  // chat index -> pill, to mark failures
 function addEntry({ text, me, note, tool, failed }) {
@@ -176,10 +178,22 @@ function addEntry({ text, me, note, tool, failed }) {
   let div;
   if (tool) {
     let group = $('chat').lastElementChild;
-    if (!group?.classList.contains('tools')) $('chat').append(group = Object.assign(document.createElement('div'), { className: 'tools' }));
+    if (!group?.classList.contains('tools')) {
+      group = Object.assign(document.createElement('details'), { className: 'tools', open: true });
+      group.append(document.createElement('summary'), Object.assign(document.createElement('div'), { className: 'pills' }));
+      $('chat').append(group);
+    }
+    const list = group.lastElementChild;
     div = Object.assign(document.createElement('span'), { className: 'pill' + (failed ? ' failed' : ''), textContent: text });
-    group.append(div);
+    list.append(div);
     pills.set(n, div);
+    if (failed) group.classList.add('failed');
+    const count = list.children.length;
+    if (count > MAX_PILLS) {
+      if (!group.classList.contains('many')) { group.classList.add('many'); group.open = false; }
+      group.firstElementChild.textContent = `Made ${count} tool calls`;
+    }
+    if (!group.open) div = group;  // folded: scroll to the summary
   } else {
     div = Object.assign(document.createElement('div'), { className: note ? 'note' : 'msg' + (me ? ' me' : ''), textContent: text });
     $('chat').append(div);
