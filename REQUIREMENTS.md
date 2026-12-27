@@ -1,6 +1,6 @@
-# Job Application Agent: Functional Requirements
+# Claude Browser Bridge: Functional Requirements
  
-A Chrome extension that fills out job applications on any HR website. A small local process connects it to Claude Code on the user's own subscription.
+A Chrome extension that lets Claude act on any web page. A small local process connects it to Claude Code on the user's own subscription.
  
 The developer is the only user.
  

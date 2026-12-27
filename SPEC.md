@@ -1,6 +1,6 @@
-# Job Application Agent: Technical Specification
+# Claude Browser Bridge: Technical Specification
 
-A Chrome extension and a small local process, the bridge, in one repo. Claude Code does the thinking on the user's own subscription. One user, one application at a time, no API key.
+A Chrome extension and a small local process, the bridge, in one repo. Claude Code does the thinking on the user's own subscription. One user, one page at a time, no API key.
 
 ```
 Side panel  ⇄  WebSocket on 127.0.0.1  ⇄  Bridge (Node)  ⇄  Claude Code

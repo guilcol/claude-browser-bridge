@@ -1,6 +1,6 @@
-# Job Application Agent
+# Claude Browser Bridge
 
-Chrome extension that fills out job applications on any HR site. A local Node process (the bridge) connects it to Claude Code on your own subscription. No API key. Only you can submit.
+Chrome extension that lets Claude act on any web page: fill forms, read, click. A local Node process (the bridge) connects it to Claude Code on your own subscription. No API key. Only you can submit.
 
 **Status:** Claude fills forms and asks about what it doesn't know. Review, field pills and the Knowledge tab are not built yet. **Check the form yourself before you submit.**
 

@@ -1,6 +1,6 @@
-# Job Application Agent
+# Claude Browser Bridge
 
-Chrome extension + local Node bridge that fills job applications using Claude Code via the Agent SDK. Single user (the developer).
+Chrome extension + local Node bridge that lets Claude Code act on web pages (fill forms, read, click) via the Agent SDK. Single user (the developer).
 
 ## Status
 

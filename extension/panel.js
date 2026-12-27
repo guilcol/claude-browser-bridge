@@ -21,8 +21,15 @@ async function targetTab() {
 }
 async function showTab() {
   const tab = await targetTab();
-  $('title').textContent = tab?.title || 'No page';
-  try { $('site').textContent = new URL(tab.url).host; } catch { $('site').textContent = ''; }
+  const title = $('title');
+  title.replaceChildren();
+  title.title = tab?.url || '';
+  $('site').textContent = tab?.title || '';
+  let host = '', rest = '';
+  try { const u = new URL(tab.url); host = u.host; rest = u.href.slice(u.href.indexOf(u.host) + u.host.length); } catch {}
+  if (!host) { title.textContent = tab?.url || 'No page'; return; }
+  // Host in full color, path and after grayed. CSS truncates to the space left by the buttons.
+  title.append(host, Object.assign(document.createElement('span'), { className: 'path', textContent: rest }));
 }
 async function waitLoaded(tabId) {
   for (const end = Date.now() + 15000; Date.now() < end; await sleep(100)) {

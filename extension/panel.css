@@ -158,12 +158,20 @@ header {
   align-items: flex-start;
 }
 
+header > div { flex: 1; min-width: 0; }
+header > span { flex-shrink: 0; display: flex; gap: var(--space-1); white-space: nowrap; }
+#site { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 h1 {
   margin: 0;
   font-size: var(--text-lg);
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
+h1 .path { color: var(--muted); font-weight: 400; }
 
 h1::before {
   content: "$ ";
