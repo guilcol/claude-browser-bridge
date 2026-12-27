@@ -56,7 +56,7 @@ async function snapshot(tabId, message) {
   frames.sort((a, b) => numberOf(a.frameId) - numberOf(b.frameId));
   documents.clear();
   const page = { url: main.result.url, title: main.result.title, document: main.documentId, items: [], login: false, captcha: false };
-  const text = [];
+  const text = [], blocks = [];
   for (const { frameId, documentId, result } of frames) {
     const n = numberOf(frameId);
     documents.set(n, { frameId, documentId });
@@ -66,8 +66,10 @@ async function snapshot(tabId, message) {
     page.login ||= result.login;
     page.captcha ||= result.captcha;
     if (result.text) text.push(result.text);
+    for (const b of result.blocks || []) blocks.push({ ...b, id: `${n}-${b.id}` });
   }
   if (message.text) page.text = text.join('\n\n');
+  if (message.blocks) page.blocks = blocks;
   return page;
 }
 

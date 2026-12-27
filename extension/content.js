@@ -341,9 +341,47 @@
     return parts.join('\n').replace(/\n\s*\n+/g, '\n\n').trim();
   }
 
-  const snapshot = ({ text } = {}) => {
+  // ---------- text blocks ----------
+
+  // The page's readable text as blocks in reading order: headings, paragraphs, lists, tables.
+  // Each has an id, so Claude can skim previews and read only the blocks it needs. Fields are not text.
+  const BLOCK_SKIP = 'script,style,noscript,template,svg,head,iframe,nav,footer,[role=navigation],[aria-hidden=true],label,button,select,textarea,input,[role=listbox],[role=combobox],[role=button]';
+  const TEXT_TAGS = ['p', 'pre', 'blockquote', 'dd', 'dt', 'figcaption', 'caption', 'summary', 'address'];
+  const HAS_BLOCKS = 'h1,h2,h3,h4,h5,h6,[role=heading],p,table,ul,ol,pre,blockquote,dl';
+  const MAX_BLOCK = 20000, MAX_ROWS = 200;
+
+  function textBlocks() {
+    const out = [];
+    const push = (el, kind, text, extra) => { text = text.trim().slice(0, MAX_BLOCK); if (text) out.push({ id: idOf(el), kind, text, ...extra }); };
+    const cells = row => [...row.children].filter(c => c.matches('td,th,[role=cell],[role=gridcell],[role=columnheader],[role=rowheader]')).map(textOf);
+    if (!document.body || innerWidth < 2 || innerHeight < 2) return out;
+    (function walk(el) {
+      if (el.matches(BLOCK_SKIP)) return;
+      if (!el.checkVisibility() && getComputedStyle(el).display !== 'contents') return;
+      const tag = el.localName, r = role(el);
+      if (/^h[1-6]$/.test(tag) || r === 'heading') return push(el, 'heading', textOf(el), { level: tag[0] === 'h' && tag.length === 2 ? +tag[1] : +el.getAttribute('aria-level') || 2 });
+      if (tag === 'table' || r === 'table' || r === 'grid') {
+        const rows = [...el.querySelectorAll('tr,[role=row]')].map(cells).filter(c => c.some(Boolean));
+        return push(el, 'table', rows.slice(0, MAX_ROWS).map(c => `| ${c.join(' | ')} |`).join('\n'), { count: rows.length });
+      }
+      if (tag === 'ul' || tag === 'ol' || r === 'list') {
+        const items = [...el.children].filter(c => c.localName === 'li' || role(c) === 'listitem').map(textOf).filter(Boolean);
+        return push(el, 'list', items.map(i => `- ${i}`).join('\n'), { count: items.length });
+      }
+      if (TEXT_TAGS.includes(tag)) return push(el, 'text', textOf(el));
+      // Any other element with its own text is a paragraph, unless it holds real blocks too: then only its loose text is.
+      const loose = [...(shadow(el) ? [] : el.childNodes)].filter(n => n.nodeType === 3 && n.data.trim());
+      if (loose.length && !el.querySelector(HAS_BLOCKS)) return push(el, 'text', textOf(el));
+      if (loose.length) push(el, 'text', clean(loose.map(n => n.data).join(' ')));
+      for (const c of kids(el)) walk(c);
+    })(document.body);
+    return out;
+  }
+
+  const snapshot = ({ text, blocks } = {}) => {
     const page = { url: location.href, title: document.title, ...collect() };
     if (text && !page.captcha) page.text = pageText();
+    if (blocks && !page.captcha) page.blocks = textBlocks();
     return page;
   };
 

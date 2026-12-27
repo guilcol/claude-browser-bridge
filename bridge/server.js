@@ -121,8 +121,9 @@ export class Panel {
       this.#send({ type: 'action', id, action });
     });
   }
-  async snapshot(text = false) {
-    const page = await this.act({ do: 'snapshot', text });
+  // options: { text?, blocks? } for the page text and its text blocks.
+  async snapshot(options = {}) {
+    const page = await this.act({ do: 'snapshot', ...options });
     if (!page?.items) throw Error(page?.reason || 'the page could not be read');
     return page;
   }

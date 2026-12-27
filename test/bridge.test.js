@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Knowledge } from '../bridge/knowledge.js';
 import { Log } from '../bridge/log.js';
-import { diff } from '../bridge/page.js';
+import { diff, outline, readBlocks, search } from '../bridge/page.js';
 import { createTools } from '../bridge/tools.js';
 
 const temp = t => {
@@ -102,6 +102,37 @@ test('tools report failures, check sources and stop', async t => {
   assert.match(await tools.fill({ fields: [{ id: '0-4', value: 'a', source: 'user' }, { id: '0-5', value: 'b', source: 'user' }] }), /\[0-4\] filled.*\n\[0-5\] not tried/);
   state.stopped = true;
   assert.match(await tools.read_page({}), /stopped/);
+});
+
+test('text blocks: previews, sections, long pages, search', () => {
+  const long = 'The salary for this role is 120k to 150k a year, paid monthly, with a yearly bonus.';
+  const blocks = [
+    { id: '0-1', kind: 'heading', level: 1, text: 'Engineer' },
+    { id: '0-2', kind: 'text', text: 'Short intro.' },
+    { id: '0-3', kind: 'heading', level: 2, text: 'Pay' },
+    { id: '0-4', kind: 'text', text: long },
+    { id: '0-5', kind: 'table', count: 2, text: '| Level | Pay |\n| L3 | 120k |' },
+    { id: '0-6', kind: 'heading', level: 2, text: 'Perks' },
+    { id: '0-7', kind: 'list', count: 2, text: '- Remote work\n- Free lunch' },
+  ];
+  const o = outline(blocks);
+  assert.match(o, /^\[0-1\] # Engineer\n\[0-2\] Short intro\.\n\[0-3\] ## Pay\n\[0-4\] The salary for this role is 120k to 150k a year, p… \(83 chars\)\n\[0-5\] table, 2 rows: /);
+  assert.match(o, /\[0-7\] list, 2 items: - Remote work - Free lunch$/);
+  assert.doesNotMatch(o, /monthly/);
+  // A heading reads as its section, up to the next heading of its level.
+  const pay = readBlocks(blocks, ['0-3']);
+  assert.match(pay, /## Pay\n\[0-4\] .*yearly bonus\.\n\[0-5\] \| Level/);
+  assert.doesNotMatch(pay, /Perks/);
+  assert.match(readBlocks(blocks, ['0-1']), /Perks[\s\S]*Free lunch/);
+  assert.match(readBlocks(blocks, ['0-4', '0-99']), /yearly bonus\.\n\n\[0-99\] not found/);
+  // Search: exact first, with the heading it sits under, then all the words.
+  assert.match(search(blocks, 'yearly BONUS'), /^\[0-4\] in "Pay" ….*yearly bonus\.$/);
+  assert.match(search(blocks, 'lunch free'), /No exact matches[\s\S]*\[0-7\] in "Perks"/);
+  assert.match(search(blocks, 'stock options'), /No matches/);
+  // A long page shows its headings with how big each section is.
+  const many = [{ id: '0-1', kind: 'heading', level: 1, text: 'Big' }, ...Array.from({ length: 200 }, (_, i) => ({ id: `0-${i + 2}`, kind: 'text', text: `Paragraph ${i} ${'x'.repeat(40)}` }))];
+  assert.match(outline(many), /^Long page, 201 blocks[^\n]*\n\[0-1\] # Big \(200 blocks, \d+\.\dk chars\)$/);
+  assert.match(readBlocks(many, ['0-1']), /long section, previews only/);
 });
 
 test('page diff lists what appeared, disappeared and changed', () => {

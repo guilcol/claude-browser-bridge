@@ -33,6 +33,18 @@ beforeEach(async () => {
   await look();
 });
 
+test('text blocks: headings, paragraphs, lists, tables, no fields or nav', async () => {
+  await page(`document.body.insertAdjacentHTML('beforeend', '<nav><p>Menu link</p></nav><article><h2>About the team</h2><p>We build <b>tools</b> for people.</p><div>Loose text <span>here</span></div><ul><li>Remote</li><li>Lunch</li></ul><table><tr><th>Level</th><th>Pay</th></tr><tr><td>L3</td><td>120k</td></tr></table><p style="display:none">Hidden</p></article>')`);
+  const { blocks } = await run({ do: 'snapshot', blocks: true });
+  const text = blocks.map(b => `${b.kind}: ${b.text}`).join('\n');
+  assert.match(text, /heading: About the team\ntext: We build tools for people\.\ntext: Loose text here\nlist: - Remote\n- Lunch\ntable: \| Level \| Pay \|\n\| L3 \| 120k \|/);
+  assert.equal(blocks.find(b => b.text === 'About the team').level, 2);
+  assert.equal(blocks.find(b => b.kind === 'table').count, 2);
+  assert.ok(blocks.some(b => b.text === 'Product Designer'));
+  assert.doesNotMatch(text, /Menu link|Hidden|old@example\.com/);
+  assert.ok(blocks.every(b => typeof b.id === 'number'));
+});
+
 test('snapshot reads labels, kinds, values and sections', () => {
   const kind = l => get(l)?.kind;
   assert.equal(kind('Full name'), 'text');

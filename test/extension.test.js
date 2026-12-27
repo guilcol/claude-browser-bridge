@@ -14,7 +14,7 @@ const PORT = 8788;
 const chats = [], logged = [];
 let chrome, site, base, bridge, form, panelTab, page;
 
-const look = async () => (page = await bridge.snapshot(true));
+const look = async () => (page = await bridge.snapshot({ text: true }));
 const get = label => page.items.find(i => i.label === label);
 const openPanel = async () => {
   const { targetId } = await chrome.send('Target.createTarget', { url: `${ORIGIN}/panel.html?port=${PORT}`, background: true });
