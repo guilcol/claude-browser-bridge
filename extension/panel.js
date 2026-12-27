@@ -161,7 +161,8 @@ function render() {
   $('status').textContent = statusText || 'Connected';
   $('status').className = connected ? 'ok' : elsewhere ? 'elsewhere' : 'off';
   $('go').textContent = working ? '■ Stop' : 'Send';
-  $('go').disabled = $('new').disabled = $('start').disabled = !connected;
+  $('go').disabled = $('new').disabled = $('start').disabled = $('text').disabled = !connected;
+  document.body.classList.toggle('offline', !connected);
   $('begin').hidden = !!app;
   $('send').hidden = !app;
 }

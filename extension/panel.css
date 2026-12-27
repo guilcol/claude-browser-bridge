@@ -147,6 +147,12 @@ h1 {
   background: var(--dot-off);
 }
 
+.offline :is(#chat, #ticker, #begin, #send) {
+  opacity: 0.4;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+
 #status.ok::before { background: var(--dot-ok); }
 #status.elsewhere::before { background: var(--dot-elsewhere); }
 
