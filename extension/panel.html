@@ -19,8 +19,10 @@
   <div id="chat" aria-live="polite"></div>
   <div id="ticker"></div>
   <div id="begin" hidden>
-    <p>Let's start fillin'!</p>
-    <button class="main" id="start">Start</button>
+    <button class="main" id="start">Start autonomously</button>
+    <div class="or muted">or</div>
+    <textarea id="prompt" aria-label="First message" placeholder="Instructions for this application" rows="3"></textarea>
+    <button id="startPrompt">Start from prompt</button>
   </div>
 </main>
 <form id="send" hidden>

@@ -161,7 +161,8 @@ function render() {
   $('status').textContent = statusText || 'Connected';
   $('status').className = connected ? 'ok' : elsewhere ? 'elsewhere' : 'off';
   $('go').textContent = working ? '■ Stop' : 'Send';
-  $('go').disabled = $('new').disabled = $('start').disabled = $('text').disabled = !connected;
+  $('go').disabled = $('new').disabled = $('start').disabled = $('text').disabled = $('prompt').disabled = !connected;
+  $('startPrompt').disabled = !connected || !$('prompt').value.trim();
   document.body.classList.toggle('offline', !connected);
   $('begin').hidden = !!app;
   $('send').hidden = !app;
@@ -178,15 +179,21 @@ $('send').onsubmit = async e => {
   app = about(tab);
   send({ type: 'chat', text, tab: app });
 };
-$('start').onclick = async () => {
+// With text, it is the first message in the chat; without, Claude just starts.
+async function begin(text) {
   if (!connected) return;
   const tab = await targetTab();
   if (!tab) return;
   app = about(tab);
+  $('prompt').value = '';
   render();
   $('text').focus();
-  send({ type: 'begin', tab: app });
-};
+  send({ type: 'begin', tab: app, ...(text && { text }) });
+}
+$('start').onclick = () => begin();
+$('startPrompt').onclick = () => { const text = $('prompt').value.trim(); if (text) begin(text); };
+$('prompt').oninput = render;
+$('prompt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('startPrompt').click(); } };
 $('new').onclick = () => { send({ type: 'start', fresh: true }); };
 
 const sendSettings = () => send({ type: 'settings', model: $('model').value, effort: $('effort').value });

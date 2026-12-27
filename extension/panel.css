@@ -62,6 +62,7 @@ body {
 
 button,
 input,
+textarea,
 select {
   font: inherit;
   color: inherit;
@@ -212,15 +213,23 @@ h1 {
   gap: var(--space-3);
 }
 
-#begin p {
-  margin: 0;
-  font-size: var(--text-lg);
-  color: var(--muted);
+#begin > * {
+  width: 100%;
+  max-width: 320px;
+}
+
+#begin .or {
+  text-align: center;
 }
 
 #start {
-  padding: var(--space-3) 48px;
+  padding: var(--space-3);
   font-size: var(--text-lg);
+}
+
+#prompt {
+  padding: 7px var(--space-2);
+  resize: vertical;
 }
 
 form {

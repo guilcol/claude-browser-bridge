@@ -56,7 +56,9 @@ export class Panel {
       this.on.chat?.(m.text);
     } else if (m.type === 'begin') {
       this.app = m.tab;
-      this.on.chat?.('Fill this application.');  // hidden: not shown in the chat
+      // Without text the start is hidden; with it, the text is the first message.
+      if (typeof m.text === 'string' && m.text.trim()) { this.say(m.text.trim(), true); this.on.chat?.(`Fill this application.\n\n${m.text.trim()}`); }
+      else this.on.chat?.('Fill this application.');
     } else if (m.type === 'settings') {
       if (!MODELS.includes(m.model) || !EFFORTS.includes(m.effort)) return;
       this.settings = { model: m.model, effort: m.effort };
