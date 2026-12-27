@@ -10,6 +10,7 @@ body{font:15px system-ui;max-width:640px;margin:30px auto;padding:0 16px}
 .pop{border:1px solid #888;background:#fff;max-width:260px;padding:4px}
 .pop [role=option]{padding:4px}.vh{position:absolute;opacity:0;width:1px;height:1px}
 .cal button{width:34px}.error{color:#a00}.box{border:1px solid #888;padding:6px;display:inline-block;min-width:200px;cursor:pointer}
+.wheel{height:60px;width:120px;overflow-y:auto;scroll-snap-type:y mandatory;border:1px solid #888;text-align:center}.wheel>div{height:20px;scroll-snap-align:center}
 .modal{position:fixed;inset:20% 25%;background:#fff;border:2px solid #333;padding:20px}
 </style>
 </head>
@@ -44,6 +45,7 @@ body{font:15px system-ui;max-width:640px;margin:30px auto;padding:0 16px}
   <div class="f"><label for="slow">Statements that apply to you</label><input id="slow" role="combobox" aria-expanded="false" autocomplete="off"><button type="button" id="slowOpen">Open the list for Statements that apply to you</button><div id="slowPop"></div></div>
   <div class="f"><div><span id="teamL">Team</span><input role="combobox" aria-labelledby="teamL"></div></div>
   <div class="f"><span class="q">Seniority</span><div id="lvl" class="box">Choose a level</div><div id="lvlPop"></div></div>
+  <div class="f"><span class="q">Shift starts at</span><div id="wheel" class="wheel"><div></div><div>6 am</div><div>7 am</div><div>8 am</div><div>9 am</div><div></div></div></div>
   <div class="f"><shadow-field></shadow-field></div>
   <iframe title="Extra" srcdoc="<label>LinkedIn <input name=linkedin></label>" style="width:100%;height:60px"></iframe>
   <div class="f"><button type="button" id="add">Add employer</button> <button id="next">Continue</button></div>

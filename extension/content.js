@@ -7,6 +7,7 @@
   const FIELD = 'input:not([type=hidden]),select,textarea,[contenteditable=""],[contenteditable=true],[role=combobox],[role=radio],[role=checkbox]';
   const FIELD_KINDS = ['text', 'date', 'richtext', 'dropdown', 'combobox', 'radio', 'checkbox', 'file'];
   const POPUP_KINDS = ['dialog', 'list', 'option'];
+  const SCROLLS = /auto|scroll/;
   const DATE_TYPES = ['date', 'month', 'week', 'time', 'datetime-local'];
   const DATE_HINT = /\b(m{1,4}|d{1,2}|y{2,4})\s*[\/.\-]\s*(m{1,4}|d{1,2}|y{2,4})\b/i;
   const PLACEHOLDER = /^((please )?(select|choose|pick|search|start typing|type to)\b.*|-+.*-*|none selected|0 items selected)$/i;
@@ -141,6 +142,7 @@
     if (r === 'tab') return 'tab';
     if ((tag === 'a' && el.href) || r === 'link') return 'link';
     if (['label', 'option', 'body', 'html', 'iframe'].includes(tag)) return null;
+    if (scrolls(el)) return 'scroller';
     const pointer = getComputedStyle(el).cursor === 'pointer' && (!parent(el) || getComputedStyle(parent(el)).cursor !== 'pointer');
     if ((el.hasAttribute('onclick') || el.tabIndex >= 0 && el.hasAttribute('tabindex') || pointer) && !el.querySelector(FIELD + ',button,a[href]')) return 'clickable';
     return null;
@@ -161,6 +163,23 @@
     if (!visible(el)) return false;
     if (kind === 'text' && (el.getAttribute('aria-hidden') === 'true' || getComputedStyle(el).opacity === '0')) return false;
     return true;
+  }
+
+  // A box with its own vertical scrollbar, such as a scroll wheel picker or a long list without ARIA.
+  const scrolls = el => el.scrollHeight > el.clientHeight + 4 && SCROLLS.test(getComputedStyle(el).overflowY);
+
+  // Text of the children the box shows now, and of the one in its middle.
+  function inView(box) {
+    const b = box.getBoundingClientRect(), mid = b.top + b.height / 2;
+    const shows = [];
+    let middle = '';
+    for (const c of box.children) {
+      const r = c.getBoundingClientRect(), t = textOf(c);
+      if (!t || r.bottom <= b.top + 1 || r.top >= b.bottom - 1) continue;
+      shows.push(t.slice(0, 60));
+      if (r.top <= mid && r.bottom > mid) middle = t.slice(0, 60);
+    }
+    return { shows: shows.slice(0, 20), middle };
   }
 
   const isOn = el => el.localName === 'input' ? el.checked : el.getAttribute('aria-checked') === 'true';
@@ -235,6 +254,7 @@
     if (kind === 'radio') raw = radioLabel(group);
     else if (kind === 'checkbox') raw = optionLabel(el);
     else if (FIELD_KINDS.includes(kind)) raw = ownLabel(el) || nearby(el) || fallbackLabel(el);
+    else if (kind === 'scroller') raw = ownLabel(el) || nearby(el);
     else if (kind === 'dialog' || kind === 'list') raw = ownLabel(el) || clean(el.querySelector('h1,h2,h3,[role=heading]')?.textContent);
     else raw = clean(el.getAttribute('aria-label')) || clean(el.innerText) || (el.localName === 'input' ? el.value || el.alt : '') || ownLabel(el) || clean(el.title || el.querySelector('title,img[alt]')?.textContent || el.querySelector('img')?.alt);
     raw = clean(raw).slice(0, 300);
@@ -259,6 +279,10 @@
       if (kind === 'date') item.format = DATE_TYPES.includes(el.type) ? el.type : el.placeholder;
       if (kind === 'file' && el.accept) item.accept = el.accept;
       if (el.maxLength > 0) item.maxLength = el.maxLength;
+    } else if (kind === 'scroller') {
+      const { shows, middle } = inView(el);
+      item.shows = shows;
+      if (middle) item.middle = middle;
     } else {
       if (kind === 'button' && ['submit', 'image'].includes(el.type) && el.form) item.submit = true;
       if (kind === 'option' && el.getAttribute('aria-selected') === 'true') item.selected = true;
@@ -298,7 +322,7 @@
         const item = describe(el, kind, heading);
         if (kind === 'radio') radioGroup(el).forEach(r => seenRadios.add(r));
         if (kind !== 'clickable' || item.label) page.items.push(item);
-        leaf = !['dialog', 'list'].includes(kind);
+        leaf = !['dialog', 'list', 'scroller'].includes(kind);
       } else if (seenRadios.has(el)) leaf = true;
       if (leaf && !['option', 'clickable', 'link'].includes(kind)) return;
       for (const c of kids(el)) walk(c);
@@ -687,14 +711,22 @@
     await settle();
     return { ok: true };
   }
-  async function scroll({ id, up }) {
+  // `to`: text of a child of the box to bring to its middle. Scroll wheel pickers take that one as the value.
+  async function scroll({ id, up, to }) {
     let el = id ? find(id).el : null;
-    while (el && !(el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = parent(el);
+    while (el && !scrolls(el)) el = parent(el);
     el ||= document.scrollingElement;
     const top = el.scrollTop;
-    el.scrollBy({ top: el.clientHeight * 0.8 * (up ? -1 : 1), behavior: 'instant' });
+    if (to != null) {
+      if (el === document.scrollingElement) throw Error('to needs a scrolling box');
+      const children = [...el.children].filter(c => textOf(c));
+      const i = pick(children.map(textOf), to);
+      if (i < 0) return { ok: false, reason: 'no single item matches. Items: ' + children.slice(0, 30).map(textOf).join(' | ') };
+      const b = el.getBoundingClientRect(), r = children[i].getBoundingClientRect();
+      el.scrollBy({ top: r.top + r.height / 2 - (b.top + b.height / 2), behavior: 'instant' });
+    } else el.scrollBy({ top: el.clientHeight * 0.8 * (up ? -1 : 1), behavior: 'instant' });
     await settle();
-    return { ok: true, moved: el.scrollTop !== top };
+    return { ok: true, moved: el.scrollTop !== top, ...(to != null && { middle: inView(el).middle }) };
   }
 
   // files: [{ name, type, base64 }]

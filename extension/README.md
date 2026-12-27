@@ -35,7 +35,8 @@ Claude → bridge tool call → WS {type:'action', id, action} → panel.js act(
 3. **Classify**: `kindOf(el)` maps tag + `type` + ARIA role to a kind, or `null` to skip:
    - fields: `text date richtext dropdown combobox radio checkbox file`
    - popups: `dialog list option`
-   - other: `button tab link clickable`
+   - other: `button tab link clickable scroller`
+   - `scroller` = any box with its own vertical scrollbar (`overflow-y: auto|scroll` with overflow). Has `shows` (child texts in view) and `middle` (child at its center), for scroll wheel pickers and plain lists
    - `password` is detected (and remembered in `secrets`, even after "show password") but never output, only `login: true`
    - `clickable` = `onclick`, explicit `tabindex`, or a `cursor: pointer` that the parent doesn't share, with no field/button/link inside. Kept only if it has a label.
 4. **Visibility**: `shown(el, kind)`. Hidden native radio/checkbox count if their `<label>` is visible (styled widgets). File inputs count if any ancestor is visible. `[inert]` is skipped.
@@ -44,7 +45,7 @@ Claude → bridge tool call → WS {type:'action', id, action} → panel.js act(
    - radio: whole group is one item (`radioGroup` by `name` + form, or `role=radiogroup`), with `options` and `optionIds`. Other radios in the group are skipped via `seenRadios`.
    - toggle buttons (`aria-pressed`): get `question` (text above the button group) and `pressed`.
    - plus `value`, `name`, `required`, `readonly`, `disabled`, `error`, `options`, `format`, `accept`, `maxLength`, `submit`, `selected` when relevant.
-6. **Recursion stops** at a leaf (a field or button), except dialogs/lists (their options are wanted) and option/clickable/link.
+6. **Recursion stops** at a leaf (a field or button), except dialogs/lists/scrollers (their options are wanted) and option/clickable/link.
 
 Item shape (before `panel.js` adds the frame prefix and `frame`):
 
@@ -68,7 +69,7 @@ The bridge turns items into text lines in `bridge/page.js` (`line`, `format`) an
 | `click` | `id` | Full pointer/mouse event sequence; waits for lazy lists |
 | `type` | `id, text` | Key by key, 15 ms apart (for autocomplete) |
 | `press` | `id, key` | One key (`Enter`, `Escape`, `Tab`, arrows, …) |
-| `scroll` | `id?, up?` | Nearest scrollable ancestor, else the page |
+| `scroll` | `id?, up?, to?` | Nearest scrollable ancestor, else the page. `to` = child text to bring to the scroller's middle |
 | `upload` | `id, files: [{name, type, base64}]` | Sets `input.files`, waits up to 15 s for site autofill |
 | `settle` | `quiet?, max?` | Waits for 300 ms of no DOM mutations, max 5 s |
 

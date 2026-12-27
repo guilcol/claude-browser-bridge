@@ -15,6 +15,8 @@ export function line(item) {
     const shown = item.options.slice(0, 60).map((o, i) => item.optionIds ? `[${item.optionIds[i]}] ${o}` : o);
     parts.push(`options: ${shown.join(' | ')}${item.options.length > 60 ? ` | and ${item.options.length - 60} more` : ''}`);
   }
+  if (item.shows) parts.push(`shows: ${item.shows.join(' | ') || '(nothing)'}`);
+  if (item.middle) parts.push(`middle ${JSON.stringify(item.middle)}`);
   if (item.format) parts.push(`format ${item.format}`);
   if (item.accept) parts.push(`accepts ${item.accept}`);
   if (item.maxLength) parts.push(`max ${item.maxLength} characters`);

@@ -178,6 +178,18 @@ test('type and press', async () => {
   assert.equal(await page('submitted'), 0);
 });
 
+test('scroll wheel: listed with what it shows, scrolls an item to the middle', async () => {
+  const wheel = get('Shift starts at');
+  assert.equal(wheel.kind, 'scroller');
+  assert.deepEqual(wheel.shows, ['6 am', '7 am']);
+  assert.equal(wheel.middle, '6 am');
+  const r = await run({ do: 'scroll', id: wheel.id, to: '8 am' });
+  assert.deepEqual(r, { ok: true, moved: true, middle: '8 am' });
+  await look();
+  assert.equal(get('Shift starts at').middle, '8 am');
+  assert.match((await run({ do: 'scroll', id: wheel.id, to: 'noon' })).reason, /no single item matches/);
+});
+
 test('upload waits for the site autofill', async () => {
   const r = await run({ do: 'upload', id: get('Resume').id, files: [{ name: 'resume.pdf', type: 'application/pdf', base64: 'JVBERg==' }] });
   assert.equal(r.ok, true, JSON.stringify(r));
