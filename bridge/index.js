@@ -66,6 +66,15 @@ async function startSession() {
     close() { state.stopped = true; state.stops++; claude.close(); },
   };
 
+  let checking = false;  // one context check at a time
+  const checkContext = () => {
+    if (checking) return;
+    checking = true;
+    claude.getContextUsage({ detail: 'summary' })
+      .then(u => { if (session === me) panel.context(u.percentage); }, e => log('context', `failed: ${e.message}`))
+      .finally(() => { checking = false; });
+  };
+
   (async () => {
     let failed = false;  // an error was already shown this turn
     try {
@@ -77,6 +86,7 @@ async function startSession() {
           if (m.apiKeySource !== 'none') return fatal('Stopped: an API key is in use. Log in to Claude Code with your subscription.');
         } else if (m.type === 'assistant') {
           failed ||= !!m.error;
+          checkContext();
           if (m.error === 'authentication_failed') panel.say('Log in to Claude Code, then restart the bridge');
           else for (const block of m.message.content) if (block.type === 'text' && block.text.trim()) panel.say(block.text.trim());
         } else if (m.type === 'result') {
@@ -87,7 +97,7 @@ async function startSession() {
           log('turn', `ended${state.stopped ? ', stopped' : ''}${m.is_error ? `, ${m.subtype}` : ''}`);
           failed = false;
           panel.status(false, state.stopped || m.is_error ? '' : 'Your turn');
-          claude.getContextUsage({ detail: 'summary' }).then(u => { if (session === me) panel.context(u.percentage); }, () => {});
+          checkContext();
         }
       }
     } catch (e) {
