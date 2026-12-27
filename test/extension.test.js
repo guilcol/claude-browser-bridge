@@ -60,12 +60,12 @@ test('refuses anyone but the extension', async () => {
   }
 });
 
-test('Start begins the application and reads the page', async () => {
+test('the first message starts on the tab and reads the page', async () => {
   assert.equal(await panelTab.evaluate(`document.getElementById('send').hidden`), true);
-  await panelTab.evaluate(`document.getElementById('start').click()`);
-  await until(() => chats.length, 'the start message');
-  assert.equal(chats.at(-1), 'Fill this form.');
-  assert.equal(bridge.chat.length, 0);
+  await panelTab.evaluate(`{ const p = document.getElementById('prompt'); p.value = 'Fill this out'; p.dispatchEvent(new Event('input')); document.getElementById('startPrompt').click(); }`);
+  await until(() => chats.length, 'the first message');
+  assert.equal(chats.at(-1), 'Fill this out');
+  assert.equal(bridge.chat.length, 1);
   assert.equal(await panelTab.evaluate(`document.getElementById('send').hidden`), false);
   assert.equal(bridge.app.title, 'Product Designer, Example Co');
   await look();

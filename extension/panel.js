@@ -175,7 +175,7 @@ function render() {
   $('status').textContent = [statusText || 'Connected', connected && slow && 'waiting for page'].filter(Boolean).join(' · ');
   $('status').className = connected ? 'ok' : elsewhere ? 'elsewhere' : 'off';
   $('go').textContent = working ? '■ Stop' : 'Send';
-  $('go').disabled = $('new').disabled = $('start').disabled = $('text').disabled = $('prompt').disabled = !connected;
+  $('go').disabled = $('new').disabled = $('text').disabled = $('prompt').disabled = !connected;
   $('probe').textContent = probing ? `Finish · ${probeSteps}` : 'Probe';
   $('probe').className = probing ? 'main' : '';
   $('probe').disabled = !connected || (working && !probing);
@@ -196,7 +196,7 @@ $('send').onsubmit = async e => {
   app = about(tab);
   send({ type: 'chat', text, tab: app });
 };
-// With text, it is the first message in the chat; without, Claude just starts.
+// The first message, tied to the tab in front.
 async function begin(text) {
   if (!connected) return;
   const tab = await targetTab();
@@ -205,9 +205,8 @@ async function begin(text) {
   $('prompt').value = '';
   render();
   $('text').focus();
-  send({ type: 'begin', tab: app, ...(text && { text }) });
+  send({ type: 'begin', tab: app, text });
 }
-$('start').onclick = () => begin();
 $('startPrompt').onclick = () => { const text = $('prompt').value.trim(); if (text) begin(text); };
 $('prompt').oninput = render;
 $('prompt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('startPrompt').click(); } };

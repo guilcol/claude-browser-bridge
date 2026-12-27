@@ -59,9 +59,9 @@ export class Panel {
       this.on.chat?.(m.text);
     } else if (m.type === 'begin') {
       this.app = m.tab;
-      // Without text the start is hidden; with it, the text is the first message.
-      if (typeof m.text === 'string' && m.text.trim()) { this.say(m.text.trim(), true); this.on.chat?.(`Fill this form.\n\n${m.text.trim()}`); }
-      else this.on.chat?.('Fill this form.');
+      if (typeof m.text !== 'string' || !m.text.trim()) return;
+      this.say(m.text.trim(), true);
+      this.on.chat?.(m.text.trim());
     } else if (m.type === 'settings') {
       if (!MODELS.includes(m.model) || !EFFORTS.includes(m.effort)) return;
       this.settings = { model: m.model, effort: m.effort };
