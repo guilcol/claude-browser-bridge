@@ -49,10 +49,10 @@ export class Knowledge {
     return { name, type: TYPES[path.extname(name).toLowerCase()], base64: fs.readFileSync(path.join(this.dir, name)).toString('base64') };
   }
 
-  saveAnswer({ question, answer, company, site }) {
+  saveAnswer({ question, answer, scope, site }) {
     const file = path.join(this.dir, 'answers.md');
     const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : '';
-    const title = oneLine(question) + (company ? ` (${oneLine(company)} only)` : '');
+    const title = oneLine(question) + (scope ? ` (${oneLine(scope)} only)` : '');
     // A line starting with "## " would read as the next question.
     const entry = `## ${title}\n${answer.trim().replace(/^## /gm, '### ')}\n_${[new Date().toLocaleDateString('sv'), site].filter(Boolean).join(', ')}_`;
     const entries = old.split(/^(?=## )/m).map(e => e.trim()).filter(Boolean);

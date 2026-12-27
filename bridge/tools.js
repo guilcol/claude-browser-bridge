@@ -1,12 +1,11 @@
 // The tools Claude can call. Nothing else reaches the page or the disk.
 import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { diff, format, refusal } from './page.js';
+import { diff, format } from './page.js';
 
 const MAX_TEXT = 30000;
 
-// state: { stopped, stops, filled }. stopped holds until the user's next message, stops counts every Stop,
-// filled means a field has been set.
+// state: { stopped, stops }. stopped holds until the user's next message, stops counts every Stop.
 export function createTools(panel, knowledge, state, log = () => {}) {
   const reply = text => ({ content: [{ type: 'text', text }] });
   // doing(args) is the status line shown while the tool runs.
@@ -41,8 +40,7 @@ export function createTools(panel, knowledge, state, log = () => {}) {
   async function fillOne({ id, value, source }) {
     checkSource(source);
     const result = await panel.act({ do: 'fill', id, value });
-    if (result.ok) state.filled = true;
-    else await panel.act({ do: 'cleanup', id });
+    if (!result.ok) await panel.act({ do: 'cleanup', id });
     return result;
   }
 
@@ -70,13 +68,11 @@ export function createTools(panel, knowledge, state, log = () => {}) {
       return `${lines.join('\n')}\n\n${await pageNow()}`;
     }, ({ fields }) => `Filling ${fields.length} field${fields.length === 1 ? '' : 's'}`),
 
-    define('click', 'Click a button, link or other element, e.g. Next or "Add another". Returns what changed on the page. Cannot submit the application.', { id }, async ({ id }) => {
-      // Read again first: a "Next" button can turn into "Submit" in place.
+    define('click', 'Click a button, link or other element, e.g. Next or "Add another". Returns what changed on the page.', { id }, async ({ id }) => {
+      // Read again first, to tell new page text from old.
       const page = await panel.snapshot(true);
       const item = page.items.find(i => i.id === id) || page.items.find(i => i.optionIds?.includes(id));
       if (!item) throw Error('element is gone, read the page again');
-      const why = refusal(item, page, state.filled);
-      if (why) throw Error(`refused, ${why}. Only the user can submit. Stop here, and tell the user to check the form and submit it on the page.`);
       const result = await panel.act({ do: 'click', id });
       if (!result.ok) throw Error(result.reason);
       // New text shows errors and confirmations, which are not elements.
@@ -93,18 +89,17 @@ export function createTools(panel, knowledge, state, log = () => {}) {
       return `${result.moved ? '' : 'Already at the end.\n\n'}${await pageNow()}`;
     }, () => 'Scrolling'),
 
-    define('upload', 'Attach a knowledge file to a file field. Returns what changed on the page, since sites often fill fields from a resume.', { id, file: z.string().describe('Knowledge file name'), source }, async ({ id, file, source }) => {
+    define('upload', 'Attach a knowledge file to a file field. Returns what changed on the page, since sites often fill fields from an uploaded file.', { id, file: z.string().describe('Knowledge file name'), source }, async ({ id, file, source }) => {
       checkSource(source);
       const result = await panel.act({ do: 'upload', id, files: [knowledge.upload(file)] });
       if (!result.ok) throw Error(result.reason);
-      state.filled = true;
       return `Attached ${file}\n\n${await pageNow()}`;
     }, ({ file }) => `Attaching ${file}, waiting for the site's autofill`),
 
-    define('save_answer', 'Save the user\'s answer to a question for future applications. Replaces an older answer to the same question.', {
+    define('save_answer', 'Save the user\'s answer to a question for future forms. Replaces an older answer to the same question.', {
       question: z.string(),
       answer: z.string(),
-      company: z.string().optional().describe('Set only if the answer is specific to this company'),
+      scope: z.string().optional().describe('Set only if the answer fits just one organization or site, e.g. its name'),
     }, async args => { knowledge.saveAnswer({ ...args, site: site() }); return 'Saved'; }, () => 'Saving answer'),
 
     define('save_note', 'Save a reusable fact the user stated that is not an answer to a question.', { text: z.string() }, async ({ text }) => { knowledge.saveNote(text); return 'Saved'; }, () => 'Saving note'),

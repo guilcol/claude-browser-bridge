@@ -1,4 +1,4 @@
-// Turns a snapshot into the lines Claude reads, and compares two snapshots and guards the submit button. The ledger goes here too (step 4).
+// Turns a snapshot into the lines Claude reads, and compares two snapshots. The ledger goes here too (step 4).
 
 export function line(item) {
   const parts = [`[${item.id}] ${item.kind} ${JSON.stringify(item.label)}`];
@@ -52,17 +52,4 @@ export function diff(before, after) {
   if (!count && !flags.length) return 'Page: no changes';
   const part = (name, list) => list.length ? [`${name}:`, ...list] : [];
   return ['Page changes:', ...part('Appeared', appeared), ...part('Disappeared', disappeared), ...part('Changed', changed), ...flags].join('\n');
-}
-
-// Why this click is refused, or '' if it is fine. Only the user submits.
-export function refusal(item, page, hasFilled) {
-  if (!['button', 'link', 'clickable', 'tab'].includes(item.kind)) return '';
-  // "Check all that apply" and "statements that apply to you" are questions, not an Apply button.
-  const label = item.label.toLowerCase().replace(/\bthat apply\b|\bapply to (you|me)\b/g, '');
-  if (/\b(submit|send|finish)\b|\bcomplete (my |the |your )?application\b/.test(label)) return 'it submits the application';
-  if (/\b(apply|start application)\b/.test(label)) return hasFilled ? 'it may submit the application' : '';
-  if (!item.submit) return '';
-  const step = page.text?.match(/\b(?:step|page)\s+(\d+)\s*(?:of|\/)\s*(\d+)/i);
-  if (step) return +step[1] < +step[2] ? '' : 'this is the last step';
-  return /\b(next|continue|proceed)\b/.test(label) ? '' : 'it may submit the application';
 }

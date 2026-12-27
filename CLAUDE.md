@@ -28,7 +28,7 @@ When a run goes wrong, read the newest file in `logs/`. It holds personal data, 
 - No API key: strip `ANTHROPIC_API_KEY` from the session env
 - Claude gets only our page tools: `tools: []`, `settingSources: []`, bridge exits if init lists anything else
 - Same lockdown for the helper agent (SPEC §4). Main agent hears only filled/failed from `fill`, not the steps
-- Submit guard is bridge code, not a prompt. Only the user submits
+- Only the user submits. Enforced by the prompt only (no code guard, removed 2026-12-26)
 - Never read or fill password fields
 - Lean towards filling: sensible guesses are fine, legal included, but always with source `guess` and listed for the user. Demographic/disability/veteran: user answer, else decline
 - Terms, consent, signatures: fill required ones, never save

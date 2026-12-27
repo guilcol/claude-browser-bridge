@@ -25,7 +25,7 @@ function fatal(message) {
 }
 
 async function startSession() {
-  const state = { stopped: false, stops: 0, filled: false };
+  const state = { stopped: false, stops: 0 };
   const tools = createTools(panel, knowledge, state, log);
   const allowedTools = tools.map(t => `mcp__page__${t.name}`);
   const { text, unreadable } = await knowledge.load();

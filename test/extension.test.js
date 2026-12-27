@@ -64,7 +64,7 @@ test('Start begins the application and reads the page', async () => {
   assert.equal(await panelTab.evaluate(`document.getElementById('send').hidden`), true);
   await panelTab.evaluate(`document.getElementById('start').click()`);
   await until(() => chats.length, 'the start message');
-  assert.equal(chats.at(-1), 'Fill this application.');
+  assert.equal(chats.at(-1), 'Fill this form.');
   assert.equal(bridge.chat.length, 0);
   assert.equal(await panelTab.evaluate(`document.getElementById('send').hidden`), false);
   assert.equal(bridge.app.title, 'Product Designer, Example Co');
