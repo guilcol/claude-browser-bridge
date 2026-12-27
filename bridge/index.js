@@ -65,8 +65,9 @@ async function startSession() {
       env,
     },
   });
+  let started = null;  // when the turn began, for "Worked for N seconds"
   const me = {
-    send(text) { state.stopped = false; queue.push(text); wake(); },
+    send(text) { state.stopped = false; started ??= Date.now(); queue.push(text); wake(); },
     stop() { state.stopped = true; state.stops++; return claude.interrupt().catch(() => {}); },
     async set({ model, effort }) { await claude.setModel(model); await claude.applyFlagSettings({ effortLevel: effort }); },
     close() { state.stopped = true; state.stops++; claude.close(); },
@@ -97,9 +98,9 @@ async function startSession() {
           else for (const block of m.message.content) if (block.type === 'text' && block.text.trim()) panel.say(block.text.trim());
         } else if (m.type === 'result') {
           if (m.is_error && !failed && !state.stopped) panel.say(m.errors?.join('\n') || m.result || 'Something went wrong.');
-          const n = panel.filledCount || 0;
-          if (n) panel.note(`Filled ${n} field${n === 1 ? '' : 's'}`);
-          panel.filledCount = 0;
+          const n = started == null ? 0 : Math.round((Date.now() - started) / 1000);
+          if (n) panel.note(`Worked for ${n} second${n === 1 ? '' : 's'}`);
+          started = null;
           log('turn', `ended${state.stopped ? ', stopped' : ''}${m.is_error ? `, ${m.subtype}` : ''}`);
           failed = false;
           panel.status(false, state.stopped || m.is_error ? '' : 'Your turn');

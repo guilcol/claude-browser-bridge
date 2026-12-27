@@ -91,7 +91,7 @@ export class Panel {
   toolFailed(n) { const c = this.chat[n]; if (!c?.tool) return; c.failed = true; this.#send({ type: 'tool_failed', n }); }
   knowledge(list) { this.#send({ type: 'knowledge', ...list }); }
   context(percent) { this.contextPercent = percent; this.#send({ type: 'context', percent }); }
-  filled(label) { this.filledCount = (this.filledCount || 0) + 1; this.#send({ type: 'filled', text: label }); }
+  filled(label) { this.#send({ type: 'filled', text: label }); }
 
   // Runs one content.js action, e.g. { do: 'fill', id: '0-12', value: 'x' }.
   // Resolves to its result, { ok, reason?, ... }. Rejects only if the panel is gone or silent.
