@@ -1,5 +1,5 @@
 // The real extension in headless Chrome, talking to the real bridge connection.
-// Uses port 8787, so stop a running bridge first.
+// Uses its own port, so it runs next to a live bridge on 8787.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -10,13 +10,14 @@ import { launch, until } from './chrome.js';
 import { Panel, ORIGIN } from '../bridge/server.js';
 import { format } from '../bridge/page.js';
 
+const PORT = 8788;
 const chats = [], logged = [];
 let chrome, site, base, bridge, form, panelTab, page;
 
 const look = async () => (page = await bridge.snapshot(true));
 const get = label => page.items.find(i => i.label === label);
 const openPanel = async () => {
-  const { targetId } = await chrome.send('Target.createTarget', { url: ORIGIN + '/panel.html', background: true });
+  const { targetId } = await chrome.send('Target.createTarget', { url: `${ORIGIN}/panel.html?port=${PORT}`, background: true });
   const tab = await chrome.attach(targetId);
   await until(() => tab.evaluate('document.getElementById("status").textContent === "Connected"'), 'the panel to connect');
   return tab;
@@ -41,7 +42,7 @@ before(async () => {
   });
   await new Promise(r => site.listen(0, r));
   base = `http://127.0.0.1:${site.address().port}`;
-  bridge = new Panel({ chat: text => chats.push(text), stop: () => chats.push('(stop)'), log: (kind, text) => logged.push(`${kind} ${text}`) });
+  bridge = new Panel({ chat: text => chats.push(text), stop: () => chats.push('(stop)'), log: (kind, text) => logged.push(`${kind} ${text}`) }, PORT);
   await new Promise((resolve, reject) => { bridge.server.once('listening', resolve); bridge.server.once('error', reject); });
   chrome = await launch();
   const { id } = await chrome.send('Extensions.loadUnpacked', { path: fileURLToPath(new URL('../extension', import.meta.url)) });
@@ -54,7 +55,7 @@ after(async () => { await chrome?.close(); await bridge?.close(); site?.close();
 
 test('refuses anyone but the extension', async () => {
   for (const origin of [undefined, 'https://evil.example', 'chrome-extension://' + 'a'.repeat(32)]) {
-    const ws = new WebSocket('ws://127.0.0.1:8787', { origin });
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}`, { origin });
     assert.equal(await new Promise(r => { ws.onopen = () => r('open'); ws.onerror = () => r('refused'); }), 'refused');
   }
 });

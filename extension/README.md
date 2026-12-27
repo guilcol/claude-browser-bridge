@@ -97,5 +97,5 @@ The bridge turns items into text lines in `bridge/page.js` (`line`, `format`) an
 ## Changing it
 
 - Add a field kind: `kindOf` → `FIELD_KINDS` → `valueOf` → `fill` branch → `matches` → `bridge/page.js line()` if it has new props.
-- Tests: `test/content.test.js` runs `content.js` against `test/form.html` in headless Chrome (isolated world, like the extension). Add a case to `form.html` + a test for any new behavior. `npm test`, with the bridge stopped.
+- Tests: `test/content.test.js` runs `content.js` against `test/form.html` in headless Chrome (isolated world, like the extension). Add a case to `form.html` + a test for any new behavior. `npm test` (port 8788, runs next to a live bridge).
 - No build step. Reload the extension in `chrome://extensions` after edits; the panel needs reopening for `panel.js` changes.

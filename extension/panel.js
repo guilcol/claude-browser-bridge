@@ -1,5 +1,5 @@
 // Side panel: chat, plus running content.js in the page for the bridge.
-const BRIDGE = 'ws://127.0.0.1:8787';
+const BRIDGE = `ws://127.0.0.1:${new URLSearchParams(location.search).get('port') || 8787}`;  // tests pass their own port
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

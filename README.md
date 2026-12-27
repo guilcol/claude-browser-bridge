@@ -4,7 +4,7 @@ Chrome extension that fills out job applications on any HR site. A local Node pr
 
 **Status:** Claude fills forms and asks about what it doesn't know. Review, field pills and the Knowledge tab are not built yet. **Check the form yourself before you submit.**
 
-Tests: `npm test` (needs Chrome, and the bridge stopped).
+Tests: `npm test` (needs Chrome). They use port 8788, so a running bridge on 8787 is fine.
 
 ```
 Side panel  ⇄  WebSocket 127.0.0.1:8787  ⇄  Bridge (Node)  ⇄  Claude Code
