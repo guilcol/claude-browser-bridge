@@ -40,6 +40,32 @@ test('reads files as text and only uploads from the folder', async t => {
   assert.throws(() => k.upload('../package.json'), /no file/);
 });
 
+test('context tab: add, delete, attachments, instructions, changes for Claude', async t => {
+  const dir = temp(t), k = new Knowledge(dir), b64 = s => Buffer.from(s).toString('base64');
+  k.add('knowledge', 'bio.md', b64('Likes tea'));
+  k.add('attachments', 'cv.pdf', b64('%PDF'));
+  k.setInstructions('  Be brief  ');
+  assert.throws(() => k.add('knowledge', 'photo.png', b64('x')), /attachments instead/);
+  assert.throws(() => k.add('attachments', '../x.txt', b64('x')), /not a usable/);
+  assert.throws(() => k.add('knowledge', 'bio.md', b64('x')), /already exists/);
+  assert.throws(() => k.add('knowledge', 'instructions.md', b64('x')), /reserved/);
+  const list = k.list();
+  assert.deepEqual([list.instructions, list.knowledge.map(f => f.name), list.attachments.map(f => f.name)], ['Be brief', ['bio.md'], ['cv.pdf']]);
+  const { text, instructions, attachments } = await k.load();
+  assert.match(text, /Likes tea/);
+  assert.doesNotMatch(text, /PDF|Be brief/);
+  assert.deepEqual([instructions, attachments], ['Be brief', ['cv.pdf']]);
+  assert.equal(k.upload('cv.pdf').base64, b64('%PDF'));
+  assert.equal(await k.changes(), '');  // load starts fresh
+  k.add('knowledge', 'more.txt', b64('Has a cat'));
+  k.delete('attachments', 'cv.pdf');
+  k.setInstructions('Be very brief');
+  const changes = await k.changes();
+  assert.match(changes, /Has a cat[\s\S]*Deleted attachment cv.pdf[\s\S]*Be very brief/);
+  assert.equal(await k.changes(), '');
+  assert.throws(() => k.delete('attachments', 'cv.pdf'), /no file/);
+});
+
 test('one log per application, oldest deleted', t => {
   const dir = temp(t), log = new Log(dir);
   for (let i = 10; i < 32; i++) fs.writeFileSync(path.join(dir, `2020-01-${i}_00-00-00_x.log`), '');

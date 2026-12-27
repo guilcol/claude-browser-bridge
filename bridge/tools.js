@@ -26,9 +26,10 @@ export function createTools(panel, knowledge, state, log = () => {}) {
   });
 
   const id = z.string().regex(/^\d+-\d+$/).describe('Element ID, e.g. "0-12"');
-  const source = z.string().describe('Where the value comes from: a knowledge file name, "user" if they stated it in chat, or "guess" if you picked it');
+  const source = z.string().describe('Where the value comes from: a knowledge file or attachment name, "user" if they stated it in chat, or "guess" if you picked it');
   const checkSource = s => {
-    if (!['user', 'guess'].includes(s) && !knowledge.files().includes(s)) throw Error(`unknown source "${s}". Use "user", "guess" or one of: ${knowledge.files().join(', ')}`);
+    const files = [...knowledge.files(), ...knowledge.attachments()];
+    if (!['user', 'guess'].includes(s) && !files.includes(s)) throw Error(`unknown source "${s}". Use "user", "guess" or one of: ${files.join(', ')}`);
   };
   // Actions return only what changed since the page Claude last saw.
   let last = null;
@@ -89,7 +90,7 @@ export function createTools(panel, knowledge, state, log = () => {}) {
       return `${result.moved ? '' : 'Already at the end.\n\n'}${await pageNow()}`;
     }, () => 'Scrolling'),
 
-    define('upload', 'Attach a knowledge file to a file field. Returns what changed on the page, since sites often fill fields from an uploaded file.', { id, file: z.string().describe('Knowledge file name'), source }, async ({ id, file, source }) => {
+    define('upload', 'Attach a knowledge file or attachment to a file field. Returns what changed on the page, since sites often fill fields from an uploaded file.', { id, file: z.string().describe('Knowledge file or attachment name'), source }, async ({ id, file, source }) => {
       checkSource(source);
       const result = await panel.act({ do: 'upload', id, files: [knowledge.upload(file)] });
       if (!result.ok) throw Error(result.reason);

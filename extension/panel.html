@@ -29,21 +29,22 @@
 <section id="contextView" role="tabpanel" aria-labelledby="tabContext">
   <section id="instructions" aria-labelledby="instructionsTitle">
     <h2 id="instructionsTitle">Instructions</h2>
-    <p class="muted">Rules for every application.</p>
+    <p class="muted">Rules for every form.</p>
     <textarea id="instructionsText" aria-labelledby="instructionsTitle" rows="5" placeholder="e.g. Open to relocation. Keep long answers under 100 words."></textarea>
   </section>
   <section id="knowledge" aria-labelledby="knowledgeTitle">
     <h2 id="knowledgeTitle">Knowledge</h2>
-    <p class="muted">Read by the agent. Resume, bio, cover letters.</p>
+    <p class="muted">Read by the agent. Resume text, bio, notes, saved answers.</p>
     <label class="drop"><input type="file" multiple accept=".pdf,.docx,.txt,.md" hidden>Drop files or click to add<span class="muted">PDF, DOCX, TXT, MD</span></label>
     <ul class="files"></ul>
   </section>
   <section id="attachments" aria-labelledby="attachmentsTitle">
     <h2 id="attachmentsTitle">Attachments</h2>
-    <p class="muted">Uploaded to forms, never read. Transcript, portfolio, certificates.</p>
+    <p class="muted">Uploaded to forms, never read. Resume PDF, transcript, portfolio.</p>
     <label class="drop"><input type="file" multiple hidden>Drop files or click to add<span class="muted">Any file</span></label>
     <ul class="files"></ul>
   </section>
+  <div id="contextError" role="alert"></div>
 </section>
 <main id="chatView" role="tabpanel" aria-labelledby="tabChat">
   <div id="chat" aria-live="polite"></div>

@@ -303,6 +303,19 @@ body:not(.tab-context) #contextView,
   white-space: nowrap;
 }
 
+.files li .size {
+  flex: none;
+}
+
+#contextError:empty {
+  display: none;
+}
+
+#contextError {
+  color: var(--warn);
+  font-size: var(--text-sm);
+}
+
 .files li button {
   padding: 2px var(--space-2);
   font-size: var(--text-sm);
@@ -324,7 +337,7 @@ body:not(.tab-context) #contextView,
   box-shadow: 0 0 6px var(--dot-off);
 }
 
-.offline :is(#chat, #ticker, #begin, #send) {
+.offline :is(#chat, #ticker, #begin, #send, #contextView) {
   opacity: 0.35;
   filter: grayscale(1);
   pointer-events: none;

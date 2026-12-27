@@ -248,28 +248,60 @@ function showView(context) {
   $('tabContext').setAttribute('aria-selected', context);
 }
 $('tabChat').onclick = () => showView(false);
-$('tabContext').onclick = () => showView(true);
+$('tabContext').onclick = () => { showView(true); send({ type: 'knowledge_list' }); };  // files may have been dropped into the folder
 
-// ---------- context (UI stub: nothing is saved or sent to the bridge yet) ----------
+// ---------- context ----------
 
-for (const section of [$('knowledge'), $('attachments')]) {
-  const drop = section.querySelector('.drop'), input = drop.querySelector('input'), list = section.querySelector('.files');
-  const add = files => {
+// The bridge owns the files; this shows its list and sends the user's changes.
+const sizeText = n => n < 1024 ? `${n} B` : `${Math.ceil(n / 1024)} KB`;
+function showFiles(section, files) {
+  $(section).querySelector('.files').replaceChildren(...files.map(({ name, size }) => {
+    const li = document.createElement('li');
+    const label = Object.assign(document.createElement('span'), { textContent: name, title: name });
+    const bytes = Object.assign(document.createElement('span'), { className: 'muted size', textContent: sizeText(size) });
+    const del = Object.assign(document.createElement('button'), { textContent: 'delete', title: `Delete ${name}` });
+    // Two clicks: the first asks, the second deletes.
+    del.onclick = () => {
+      if (del.textContent === 'sure?') return send({ type: 'delete_knowledge', section, name });
+      del.textContent = 'sure?';
+      setTimeout(() => { del.textContent = 'delete'; }, 3000);
+    };
+    li.append(label, bytes, del);
+    return li;
+  }));
+}
+handlers.knowledge = m => {
+  showFiles('knowledge', m.knowledge);
+  showFiles('attachments', m.attachments);
+  if (document.activeElement !== $('instructionsText')) $('instructionsText').value = m.instructions;
+  $('contextError').textContent = m.error || '';
+};
+
+const readBase64 = file => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(',') + 1));
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(file);
+});
+for (const section of ['knowledge', 'attachments']) {
+  const drop = $(section).querySelector('.drop'), input = drop.querySelector('input');
+  const add = async files => {
     for (const file of files) {
-      const li = document.createElement('li');
-      const name = Object.assign(document.createElement('span'), { textContent: file.name, title: file.name });
-      const size = Object.assign(document.createElement('span'), { className: 'muted', textContent: `${Math.ceil(file.size / 1024)} KB` });
-      size.style.flex = 'none';
-      const del = Object.assign(document.createElement('button'), { textContent: 'delete', onclick: () => li.remove() });
-      li.append(name, size, del);
-      list.append(li);
+      try { send({ type: 'add_knowledge', section, name: file.name, base64: await readBase64(file) }); }
+      catch (e) { $('contextError').textContent = `${file.name}: ${e.message}`; }
     }
   };
-  input.onchange = () => { add(input.files); input.value = ''; };
+  input.onchange = () => { add([...input.files]); input.value = ''; };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
-  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); add(e.dataTransfer.files); };
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); add([...e.dataTransfer.files]); };
 }
+
+// Saved a moment after typing stops, and when the box loses focus.
+let instructionsTimer;
+const saveInstructions = () => { clearTimeout(instructionsTimer); send({ type: 'instructions', text: $('instructionsText').value }); };
+$('instructionsText').oninput = () => { clearTimeout(instructionsTimer); instructionsTimer = setTimeout(saveInstructions, 800); };
+$('instructionsText').onblur = saveInstructions;
 
 const sendSettings = () => send({ type: 'settings', model: $('model').value, effort: $('effort').value });
 for (const name of ['model', 'effort']) {

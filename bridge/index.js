@@ -28,8 +28,8 @@ async function startSession() {
   const state = { stopped: false, stops: 0 };
   const tools = createTools(panel, knowledge, state, log);
   const allowedTools = tools.map(t => `mcp__page__${t.name}`);
-  const { text, unreadable } = await knowledge.load();
-  log('start', `${panel.app?.title} (${panel.app?.url})\nknowledge: ${knowledge.files().join(', ') || 'none'}`);
+  const { text, instructions, attachments, unreadable } = await knowledge.load();
+  log('start', `${panel.app?.title} (${panel.app?.url})\nknowledge: ${knowledge.files().join(', ') || 'none'}\nattachments: ${attachments.join(', ') || 'none'}`);
   if (unreadable.length) panel.say(`No readable text in ${unreadable.join(', ')}.`);
 
   const queue = [];
@@ -49,7 +49,13 @@ async function startSession() {
     options: {
       ...panel.settings,  // model and effort
       hooks: { Stop: [{ hooks: [async i => { log('model', `${i.model}, effort ${i.effort?.level}`); return {}; }] }] },
-      systemPrompt: `${PROMPT}\n# Today\n\n${new Date().toLocaleDateString('sv')}\n\n# Knowledge files\n\n${text || '(none yet)'}`,
+      systemPrompt: [
+        PROMPT,
+        `# Today\n\n${new Date().toLocaleDateString('sv')}`,
+        `# The user's instructions\n\n${instructions || '(none)'}`,
+        `# Knowledge files\n\n${text || '(none yet)'}`,
+        `# Attachments (upload only, you can't read them)\n\n${attachments.map(a => `- ${a}`).join('\n') || '(none)'}`,
+      ].join('\n\n'),
       mcpServers: { page: createSdkMcpServer({ name: 'page', tools, alwaysLoad: true }) },
       strictMcpConfig: true,  // keeps out connectors from the user's claude.ai account
       allowedTools,
@@ -113,7 +119,9 @@ const panel = new Panel({
     panel.status(true, 'Thinking');
     try {
       session ??= await startSession();
-      session.send(text);
+      const changes = await knowledge.changes();  // made in the Context tab since Claude last heard
+      if (changes) log('knowledge', changes);
+      session.send(changes ? `${changes}\n\n---\n\n${text}` : text);
     } catch (e) { panel.say(e.message); panel.status(false); }
   },
   stop() { log('stop', 'Stop pressed'); session?.stop(); },
@@ -121,6 +129,16 @@ const panel = new Panel({
   closed() { if (panel.working) { log('stop', 'panel closed'); session?.stop(); } },
   fresh() { session?.close(); session = null; panel.working = false; panel.statusText = ''; panel.context(null); logs.next(); },
   probe: m => logs.probe(m),
+  // The Context tab: list, add, delete, instructions. Only the user does these.
+  knowledge(m) {
+    let error;
+    try {
+      if (m.type === 'add_knowledge') knowledge.add(m.section, m.name, m.base64);
+      else if (m.type === 'delete_knowledge') knowledge.delete(m.section, m.name);
+      else if (m.type === 'instructions') knowledge.setInstructions(m.text);
+    } catch (e) { error = e.message; }
+    panel.knowledge({ ...knowledge.list(), ...(error && { error }) });
+  },
   log,
 });
 

@@ -23,7 +23,7 @@ export class Panel {
   #lastId = 0;
   #labels = new Map();  // element id -> label, to make the log readable
 
-  // on: { chat(text), stop(), fresh(), closed(), settings({ model, effort }), probe(message), log(kind, text) }
+  // on: { chat(text), stop(), fresh(), closed(), settings({ model, effort }), probe(message), knowledge(message), log(kind, text) }
   constructor(on, port = 8787) {
     this.on = on;
     this.server = new WebSocketServer({ host: '127.0.0.1', port, verifyClient: ({ origin }) => origin === ORIGIN });
@@ -52,6 +52,7 @@ export class Panel {
     if (m.type === 'start') {
       if (m.fresh) { this.app = null; this.chat = []; this.on.fresh?.(); }
       this.#send({ type: 'status', working: this.working, text: this.statusText, app: this.app, chat: this.chat, context: this.contextPercent });
+      this.on.knowledge?.({ type: 'knowledge_list' });
     } else if (m.type === 'chat') {
       this.app = m.tab;
       this.say(m.text, true);
@@ -65,6 +66,8 @@ export class Panel {
       if (!MODELS.includes(m.model) || !EFFORTS.includes(m.effort)) return;
       this.settings = { model: m.model, effort: m.effort };
       this.on.settings?.(this.settings);
+    } else if (['knowledge_list', 'add_knowledge', 'delete_knowledge', 'instructions'].includes(m.type)) {
+      this.on.knowledge?.(m);
     } else if (m.type === 'probe') {
       this.on.probe?.(m);
     } else if (m.type === 'stop') {
@@ -81,6 +84,7 @@ export class Panel {
   say(text, me = false) { this.on.log?.(me ? 'user' : 'claude', text); this.chat.push({ text, me }); this.#send({ type: 'say', text, me }); }
   status(working, text = '') { this.working = working; this.statusText = text; this.#send({ type: 'status', working, text }); }
   note(text) { this.on.log?.('note', text); this.chat.push({ text, note: true }); this.#send({ type: 'say', text, note: true }); }
+  knowledge(list) { this.#send({ type: 'knowledge', ...list }); }
   context(percent) { this.contextPercent = percent; this.#send({ type: 'context', percent }); }
   filled(label) { this.filledCount = (this.filledCount || 0) + 1; this.#send({ type: 'filled', text: label }); }
 
