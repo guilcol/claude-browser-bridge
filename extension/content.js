@@ -66,8 +66,9 @@
     .map(id => el.getRootNode().getElementById?.(id)).filter(e => e && e !== el);
 
   // Text just before the element, for fields with no real label.
+  // Climbs as far as needed, but never past an earlier field: that text would be its label, not ours.
   function nearby(el) {
-    for (let p = el, i = 0; p && i < 5; p = parent(p), i++) {
+    for (let p = el; p && p !== document.body; p = parent(p)) {
       for (let s = p.previousSibling; s; s = s.previousSibling) {
         if (s.nodeType === 1 && (s.matches(FIELD) || s.querySelector(FIELD))) return '';
         const t = s.nodeType === 3 ? clean(s.data) : s.nodeType === 1 && s.checkVisibility() ? textOf(s) : '';
@@ -763,7 +764,101 @@
     });
   }
 
-  const actions = { snapshot, fill, check, cleanup, click, type, press: pressKey, scroll, upload, settle };
+  // ---------- probe (dev tool) ----------
+
+  // While on, each real click or key the user makes becomes a step: the DOM before and 1s after, and what we make of it.
+  let probing = null;  // { step, records, observer, timer }
+  const cut = (s, n) => s.length > n ? `${s.slice(0, n)}… (${s.length} chars)` : s;
+  const nameOf = el => el.localName + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : '');
+  const isSecret = el => el.localName === 'input' && kindOf(el) === 'password';
+
+  function html(el, n) {
+    const copy = el.cloneNode(true);
+    for (const i of copy.localName === 'input' ? [copy] : copy.querySelectorAll('input')) {
+      if (i.type === 'password' || /password/i.test(i.autocomplete)) i.removeAttribute('value');
+    }
+    return cut(copy.outerHTML, n);
+  }
+  function facts(el) {
+    const kind = kindOf(el), r = el.getBoundingClientRect(), s = getComputedStyle(el), attrs = {};
+    for (const a of el.attributes) if (!(kind === 'password' && a.name === 'value')) attrs[a.name] = cut(a.value, 200);
+    return { tag: el.localName, attrs, cursor: s.cursor, display: s.display, opacity: s.opacity, size: `${Math.round(r.width)}x${Math.round(r.height)}`, visible: visible(el), kind, ...(kind && kind !== 'password' && { shown: shown(el, kind) }) };
+  }
+  function inspect(el, around = false) {
+    const kind = kindOf(el), out = facts(el);
+    out.html = kind === 'password' ? '(password field)' : html(el, 4000);
+    if (kind && kind !== 'password') out.item = describe(el, kind, '');
+    out.ancestors = [];
+    let p = parent(el);
+    for (let i = 0; p && p !== document.body && i < 6; p = parent(p), i++) {
+      out.ancestors.push(facts(p));
+      if (around && i === 2) out.around = html(p, 6000);  // the box the element sits in, with its siblings
+    }
+    return out;
+  }
+
+  function onEvent(e) {
+    const target = e.composedPath()[0];
+    if (!e.isTrusted || !(target instanceof Element) || isSecret(target)) return;
+    const p = probing, event = { type: e.type, ...(e.type === 'keydown' && { key: e.key }), on: nameOf(target) };
+    if (p.step) p.step.events.push(event);
+    else {
+      p.records = [];
+      p.step = { url: location.href, events: [event], target, before: inspect(target, true), known: new Set(collect().items.map(i => i.id)) };
+      p.observer.observe(document, { subtree: true, childList: true, attributes: true, attributeOldValue: true });
+    }
+    clearTimeout(p.timer);
+    p.timer = setTimeout(endStep, 1000);
+  }
+
+  function endStep() {
+    const p = probing, step = p?.step;
+    if (!step) return;
+    p.step = null;
+    const records = p.records.concat(p.observer.takeRecords());
+    p.observer.disconnect();
+    let added = [];
+    const removed = [], attributes = [];
+    for (const r of records) {
+      if (r.type === 'childList') {
+        for (const n of r.addedNodes) if (n.nodeType === 1 && n.isConnected) added.push(n);
+        for (const n of r.removedNodes) if (n.nodeType === 1) removed.push(nameOf(n));
+      } else if (r.attributeName !== 'style' && !(r.attributeName === 'value' && isSecret(r.target))) {
+        attributes.push({ on: nameOf(r.target), attr: r.attributeName, was: r.oldValue && cut(r.oldValue, 200), now: cut(r.target.getAttribute(r.attributeName) ?? '(removed)', 200) });
+      }
+    }
+    added = [...new Set(added)].filter(n => !added.some(o => o !== n && o.contains(n)));  // only the outermost
+    chrome.runtime.sendMessage({ probe: {
+      time: new Date().toISOString(),
+      url: step.url,
+      events: step.events,
+      before: step.before,
+      after: step.target.isConnected ? inspect(step.target, true) : '(gone)',
+      added: added.slice(0, 20).map(n => inspect(n)),
+      addedCount: added.length,
+      removed: removed.slice(0, 30),
+      removedCount: removed.length,
+      attributes: attributes.slice(0, 50),
+      attributeCount: attributes.length,
+      newItems: collect().items.filter(i => !step.known.has(i.id)),  // what our snapshot sees now that it did not before
+    } }).catch(() => {});
+  }
+
+  function probe({ on }) {
+    if (on && !probing) {
+      probing = { step: null, records: [], timer: 0 };
+      probing.observer = new MutationObserver(list => { if (probing.records.length < 5000) probing.records.push(...list); });
+      for (const t of ['pointerdown', 'keydown']) addEventListener(t, onEvent, true);
+    } else if (!on && probing) {
+      for (const t of ['pointerdown', 'keydown']) removeEventListener(t, onEvent, true);
+      clearTimeout(probing.timer);
+      endStep();
+      probing = null;
+    }
+    return { ok: true };
+  }
+
+  const actions = { snapshot, fill, check, cleanup, click, type, press: pressKey, scroll, upload, settle, probe };
 
   globalThis.jobAgent = {
     async run(message) {

@@ -23,7 +23,7 @@ export class Panel {
   #lastId = 0;
   #labels = new Map();  // element id -> label, to make the log readable
 
-  // on: { chat(text), stop(), fresh(), closed(), settings({ model, effort }), log(kind, text) }
+  // on: { chat(text), stop(), fresh(), closed(), settings({ model, effort }), probe(message), log(kind, text) }
   constructor(on, port = 8787) {
     this.on = on;
     this.server = new WebSocketServer({ host: '127.0.0.1', port, verifyClient: ({ origin }) => origin === ORIGIN });
@@ -65,6 +65,8 @@ export class Panel {
       if (!MODELS.includes(m.model) || !EFFORTS.includes(m.effort)) return;
       this.settings = { model: m.model, effort: m.effort };
       this.on.settings?.(this.settings);
+    } else if (m.type === 'probe') {
+      this.on.probe?.(m);
     } else if (m.type === 'stop') {
       this.on.stop?.();
     } else if (m.type === 'result') {

@@ -120,6 +120,7 @@ const panel = new Panel({
   settings(settings) { session?.set(settings).catch(e => panel.say(`Could not switch: ${e.message}`)); },
   closed() { if (panel.working) { log('stop', 'panel closed'); session?.stop(); } },
   fresh() { session?.close(); session = null; panel.working = false; panel.statusText = ''; panel.context(null); logs.next(); },
+  probe: m => logs.probe(m),
   log,
 });
 

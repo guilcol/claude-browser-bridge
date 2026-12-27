@@ -174,6 +174,9 @@ function render() {
   $('status').className = connected ? 'ok' : elsewhere ? 'elsewhere' : 'off';
   $('go').textContent = working ? '■ Stop' : 'Send';
   $('go').disabled = $('new').disabled = $('start').disabled = $('text').disabled = $('prompt').disabled = !connected;
+  $('probe').textContent = probing ? `Finish · ${probeSteps}` : 'Probe';
+  $('probe').className = probing ? 'main' : '';
+  $('probe').disabled = !connected || (working && !probing);
   $('startPrompt').disabled = !connected || !$('prompt').value.trim();
   document.body.classList.toggle('offline', !connected);
   $('begin').hidden = !!app;
@@ -207,6 +210,35 @@ $('startPrompt').onclick = () => { const text = $('prompt').value.trim(); if (te
 $('prompt').oninput = render;
 $('prompt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('startPrompt').click(); } };
 $('new').onclick = () => { send({ type: 'start', fresh: true }); };
+
+// ---------- probe ----------
+
+// Dev tool: content.js records each click or key on the tab, the panel passes it to the bridge, which writes logs/probe-*.json.
+let probing = false, probeSteps = 0, probeTab = null;
+const probeFrames = on => inPage({ tabId: probeTab, allFrames: true }, { do: 'probe', on }).catch(() => {});
+$('probe').onclick = async () => {
+  if (!probing) {
+    const tab = await targetTab();
+    if (!tab) return;
+    probing = true; probeSteps = 0; probeTab = tab.id;
+    send({ type: 'probe', start: true, url: tab.url });
+    render();
+    await probeFrames(true);
+  } else {
+    await probeFrames(false);
+    probing = false;
+    send({ type: 'probe', end: true });
+    render();
+  }
+};
+chrome.runtime.onMessage.addListener((m, sender) => {
+  if (!m.probe || !probing || sender.tab?.id !== probeTab) return;
+  probeSteps++;
+  send({ type: 'probe', step: m.probe });
+  render();
+});
+// A new page loses the old content.js, so start probing again in the new one.
+chrome.tabs.onUpdated.addListener((id, change) => { if (probing && id === probeTab && change.status === 'complete') probeFrames(true); });
 
 const sendSettings = () => send({ type: 'settings', model: $('model').value, effort: $('effort').value });
 for (const name of ['model', 'effort']) {
