@@ -10,6 +10,8 @@ Test with `npm test` (headless Chrome; `CHROME` env var overrides the browser pa
 
 When a run goes wrong, read the newest file in `logs/`. It holds personal data, so never copy it into the repo.
 
+`test-pages/` holds standalone forms for manual live runs, not used by `npm test` (list in `README.md`). `playground.html` is the benchmark: it gives a performance JSON after Finish. Never add code to the agent that targets these pages.
+
 ## Read first
 
 - `REQUIREMENTS.md`: what, scope (§8), done criteria (§9)

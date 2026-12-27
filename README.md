@@ -12,6 +12,15 @@ Side panel  ⇄  WebSocket 127.0.0.1:8787  ⇄  Bridge (Node)  ⇄  Claude Code
 Content script on the page
 ```
 
+## Test pages
+
+`test-pages/` has standalone forms for trying the agent by hand. Open one in Chrome and ask the agent to fill it. `npm test` doesn't use them.
+
+- `playground.html`: 35 kinds of input, each with an expected value. Click Finish for speed and accuracy results as JSON
+- `form-benchmark.html`: ordinary 3-step form, with metrics at the end
+- `modal-1.html`: one scrollable modal with dropdowns and date pickers
+- `torture-1.html`: 4-step form that is annoying on purpose: delays, odd validation, popups
+
 ## Docs
 
 - [REQUIREMENTS.md](REQUIREMENTS.md): what it must do, scope, done criteria
