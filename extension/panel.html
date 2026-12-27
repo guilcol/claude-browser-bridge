@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="panel.css">
 </head>
 <body>
-<main>
+<section id="top" aria-label="Application and settings">
   <header>
     <div><h1 id="title"></h1><div class="muted" id="site"></div></div>
     <button id="new" title="Start a new application on the current tab">New</button>
@@ -14,8 +14,11 @@
   <div id="settings">
     <select id="model" aria-label="Model"><option value="haiku">Haiku</option><option value="sonnet" selected>Sonnet</option><option value="opus">Opus</option></select>
     <select id="effort" aria-label="Effort"><option value="low">Low effort</option><option value="medium" selected>Medium effort</option><option value="high">High effort</option><option value="xhigh">Extra high effort</option><option value="max">Max effort</option></select>
+    <div id="context" title="Context window used"><div id="contextBar"><div id="contextFill"></div></div><span id="contextPct" class="muted">0%</span></div>
   </div>
   <div id="status" role="status"></div>
+</section>
+<main>
   <div id="chat" aria-live="polite"></div>
   <div id="ticker"></div>
   <div id="begin" hidden>

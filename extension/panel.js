@@ -125,10 +125,12 @@ const handlers = {
   },
   say({ text, me, note }) { addMessage(text, me, note); },
   filled({ text }) { tick(`✓ ${text}`); },
+  context({ percent }) { showContext(percent); },
   status(m) {
     working = m.working;
     statusText = m.text || '';
     if ('app' in m) app = m.app;
+    if ('context' in m) showContext(m.context);
     if (m.chat) { $('chat').replaceChildren(); m.chat.forEach(c => addMessage(c.text, c.me, c.note)); }
     render();
     showTab();
@@ -160,6 +162,12 @@ function addMessage(text, me, note) {
   const div = Object.assign(document.createElement('div'), { className: note ? 'note' : 'msg' + (me ? ' me' : ''), textContent: text });
   $('chat').append(div);
   div.scrollIntoView({ block: 'nearest' });
+}
+function showContext(percent) {
+  percent ??= 0;
+  $('contextFill').style.width = `${Math.min(percent, 100)}%`;
+  $('contextFill').className = percent >= 80 ? 'high' : '';
+  $('contextPct').textContent = `${percent}%`;
 }
 function render() {
   $('status').textContent = [statusText || 'Connected', connected && slow && 'waiting for page'].filter(Boolean).join(' · ');

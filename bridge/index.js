@@ -87,6 +87,7 @@ async function startSession() {
           log('turn', `ended${state.stopped ? ', stopped' : ''}${m.is_error ? `, ${m.subtype}` : ''}`);
           failed = false;
           panel.status(false, state.stopped || m.is_error ? '' : 'Your turn');
+          claude.getContextUsage({ detail: 'summary' }).then(u => { if (session === me) panel.context(u.percentage); }, () => {});
         }
       }
     } catch (e) {
@@ -108,7 +109,7 @@ const panel = new Panel({
   stop() { log('stop', 'Stop pressed'); session?.stop(); },
   settings(settings) { session?.set(settings).catch(e => panel.say(`Could not switch: ${e.message}`)); },
   closed() { if (panel.working) { log('stop', 'panel closed'); session?.stop(); } },
-  fresh() { session?.close(); session = null; panel.working = false; panel.statusText = ''; logs.next(); },
+  fresh() { session?.close(); session = null; panel.working = false; panel.statusText = ''; panel.context(null); logs.next(); },
   log,
 });
 

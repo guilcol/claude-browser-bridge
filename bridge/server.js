@@ -15,7 +15,8 @@ export class Panel {
   app = null;       // { tabId, title, url }
   chat = [];        // [{ text, me }], replayed when the panel reopens
   working = false;
-  statusText = '';  // what Claude is doing, shown in the panel's status bar
+  statusText = '';
+  contextPercent = null;  // share of Claude's context window in use  // what Claude is doing, shown in the panel's status bar
   settings = { model: 'sonnet', effort: 'medium' };
   #socket = null;
   #pending = new Map();
@@ -50,7 +51,7 @@ export class Panel {
   #receive(m) {
     if (m.type === 'start') {
       if (m.fresh) { this.app = null; this.chat = []; this.on.fresh?.(); }
-      this.#send({ type: 'status', working: this.working, text: this.statusText, app: this.app, chat: this.chat });
+      this.#send({ type: 'status', working: this.working, text: this.statusText, app: this.app, chat: this.chat, context: this.contextPercent });
     } else if (m.type === 'chat') {
       this.app = m.tab;
       this.say(m.text, true);
@@ -78,6 +79,7 @@ export class Panel {
   say(text, me = false) { this.on.log?.(me ? 'user' : 'claude', text); this.chat.push({ text, me }); this.#send({ type: 'say', text, me }); }
   status(working, text = '') { this.working = working; this.statusText = text; this.#send({ type: 'status', working, text }); }
   note(text) { this.on.log?.('note', text); this.chat.push({ text, note: true }); this.#send({ type: 'say', text, note: true }); }
+  context(percent) { this.contextPercent = percent; this.#send({ type: 'context', percent }); }
   filled(label) { this.filledCount = (this.filledCount || 0) + 1; this.#send({ type: 'filled', text: label }); }
 
   // Runs one content.js action, e.g. { do: 'fill', id: '0-12', value: 'x' }.
