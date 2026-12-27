@@ -240,6 +240,37 @@ chrome.runtime.onMessage.addListener((m, sender) => {
 // A new page loses the old content.js, so start probing again in the new one.
 chrome.tabs.onUpdated.addListener((id, change) => { if (probing && id === probeTab && change.status === 'complete') probeFrames(true); });
 
+// ---------- tabs ----------
+
+function showView(context) {
+  document.body.classList.toggle('tab-context', context);
+  $('tabChat').setAttribute('aria-selected', !context);
+  $('tabContext').setAttribute('aria-selected', context);
+}
+$('tabChat').onclick = () => showView(false);
+$('tabContext').onclick = () => showView(true);
+
+// ---------- context (UI stub: nothing is saved or sent to the bridge yet) ----------
+
+for (const section of [$('knowledge'), $('attachments')]) {
+  const drop = section.querySelector('.drop'), input = drop.querySelector('input'), list = section.querySelector('.files');
+  const add = files => {
+    for (const file of files) {
+      const li = document.createElement('li');
+      const name = Object.assign(document.createElement('span'), { textContent: file.name, title: file.name });
+      const size = Object.assign(document.createElement('span'), { className: 'muted', textContent: `${Math.ceil(file.size / 1024)} KB` });
+      size.style.flex = 'none';
+      const del = Object.assign(document.createElement('button'), { textContent: 'delete', onclick: () => li.remove() });
+      li.append(name, size, del);
+      list.append(li);
+    }
+  };
+  input.onchange = () => { add(input.files); input.value = ''; };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); add(e.dataTransfer.files); };
+}
+
 const sendSettings = () => send({ type: 'settings', model: $('model').value, effort: $('effort').value });
 for (const name of ['model', 'effort']) {
   const saved = localStorage.getItem(name);
