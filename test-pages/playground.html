@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Input playground</title>
+</head>
+<body style="margin:0;background:#f4f4f2;color:#1f1f1d;color-scheme:light;font:14px/1.4 system-ui,sans-serif">
+<header style="position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #dcdcd8;padding:10px 20px;display:flex;gap:16px;align-items:center">
+  <b>Input playground</b>
+  <span style="color:#6b6b66">Set every field to its expected value, then click Finish.</span>
+  <button id="finish" type="button" style="margin-left:auto;padding:7px 18px;border:0;border-radius:6px;background:#2a78d6;color:#fff;font:inherit;font-weight:600;cursor:pointer">Finish</button>
+</header>
+<main style="max-width:1200px;margin:0 auto;padding:20px">
+  <section id="results"></section>
+  <section id="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;align-items:start"></section>
+</main>
+
+<script>
+const INPUT = 'box-sizing:border-box;width:100%;padding:7px 9px;border:1px solid #b8b8b2;border-radius:6px;font:inherit;background:#fff;color:inherit';
+const BTN = 'padding:6px 11px;border:1px solid #b8b8b2;border-radius:6px;background:#fff;color:inherit;font:inherit;cursor:pointer';
+const POP = 'position:absolute;left:0;right:0;top:100%;z-index:10;background:#fff;border:1px solid #b8b8b2;border-radius:6px;box-shadow:0 6px 20px #0003;max-height:170px;overflow-y:auto';
+const ON = ';background:#2a78d6;color:#fff;border-color:#2a78d6';
+const ROW = 'padding:6px 10px;cursor:pointer';
+
+function h(tag, style, props, ...kids) {
+  const el = document.createElement(tag);
+  if (style) el.style.cssText = style;
+  Object.assign(el, props);
+  el.append(...kids);
+  return el;
+}
+const flex = (...kids) => h('div', 'display:flex;flex-wrap:wrap;gap:6px;align-items:center', {}, ...kids);
+
+// ---------- widget builders: build(set, labelId) returns an element ----------
+// set(value, final): final = false for steps on the way, which never count as wrong
+const native = (tag, props = {}, map = v => v) => (set, labelId) => {
+  const el = h(tag, INPUT, props);
+  el.setAttribute('aria-labelledby', labelId);
+  el.addEventListener('input', () => set(map(el.value), false));
+  el.addEventListener('change', () => set(map(el.value), true));
+  return el;
+};
+const input = (type, props, map) => native('input', { type, ...props }, map);
+
+function select(options, onchange) {
+  return h('select', INPUT, { onchange: e => onchange(e.target.value) }, h('option', '', { value: '' }, 'Select'), ...options.map(o => h('option', '', { value: o }, o)));
+}
+
+function popup(options, { search, multi, onPick }) {
+  const box = h('div', INPUT + ';cursor:pointer', {}, 'Select');
+  const list = h('div');
+  const pop = h('div', POP + ';display:none', {}, list);
+  let picked = [];
+  const draw = (q = '') => list.replaceChildren(...options.filter(o => o.toLowerCase().includes(q.toLowerCase())).map(o =>
+    h('div', ROW + (picked.includes(o) ? ';background:#e4eefb' : ''), {
+      onclick: () => {
+        if (multi) picked = picked.includes(o) ? picked.filter(x => x !== o) : [...picked, o];
+        else { picked = [o]; pop.style.display = 'none'; }
+        box.textContent = picked.join(', ') || 'Select';
+        draw(q);
+        onPick(multi ? picked : o);
+      },
+    }, o)));
+  if (search) pop.prepend(h('input', INPUT, { type: 'text', placeholder: 'Search', oninput: e => draw(e.target.value) }));
+  box.onclick = () => { pop.style.display = pop.style.display === 'none' ? 'block' : 'none'; draw(); };
+  return h('div', 'position:relative', {}, box, pop);
+}
+
+function suggest(options, onPick, delay = 0) {
+  let timer;
+  const menu = h('div', POP + ';display:none');
+  const field = h('input', INPUT, {
+    type: 'text', placeholder: 'Type to search',
+    oninput: () => {
+      clearTimeout(timer);
+      menu.style.display = 'none';
+      const q = field.value.trim().toLowerCase();
+      if (!q) return;
+      timer = setTimeout(() => {
+        const hits = options.filter(o => o.toLowerCase().includes(q));
+        menu.replaceChildren(...(hits.length ? hits.map(o => h('div', ROW, { onclick: () => { menu.style.display = 'none'; field.value = onPick(o); } }, o)) : ['No results']));
+        menu.style.display = 'block';
+      }, delay);
+    },
+  });
+  return h('div', 'position:relative', {}, field, menu);
+}
+
+function choices(options, onPick) { // button group and cards
+  const all = options.map(o => h('button', BTN, { type: 'button', onclick: () => { all.forEach(b => { b.style.cssText = BTN + (b.textContent === o ? ON : ''); }); onPick(o); } }, o));
+  return all;
+}
+function checks(type, name, options, onchange) {
+  const boxes = options.map(o => h('input', '', { type, name, value: o, onchange: () => onchange(boxes.filter(b => b.checked).map(b => b.value)) }));
+  return h('div', '', {}, ...boxes.map((b, i) => h('label', 'display:block', {}, b, ' ' + options[i])));
+}
+
+function split(n) {
+  return set => {
+    const boxes = Array.from({ length: n }, (_, i) => h('input', INPUT + ';width:34px;text-align:center', {
+      type: 'text', maxLength: 1, inputMode: 'numeric',
+      oninput: () => {
+        if (boxes[i].value && boxes[i + 1]) boxes[i + 1].focus();
+        const v = boxes.map(b => b.value).join('');
+        set(v, v.length === n);
+      },
+    }));
+    return flex(...boxes);
+  };
+}
+
+function calendar(set) {
+  let y = 2027, m = 0;
+  const box = h('div', INPUT + ';cursor:pointer', {}, 'Pick a date');
+  const pop = h('div', POP + ';display:none;max-height:none;padding:8px');
+  const move = d => { const t = new Date(y, m + d, 1); y = t.getFullYear(); m = t.getMonth(); draw(); };
+  const draw = () => pop.replaceChildren(
+    h('div', 'display:flex;justify-content:space-between;align-items:center', {},
+      h('button', BTN, { type: 'button', onclick: () => move(-1) }, '‹'),
+      h('b', '', {}, new Date(y, m, 1).toLocaleString('en', { month: 'long', year: 'numeric' })),
+      h('button', BTN, { type: 'button', onclick: () => move(1) }, '›')),
+    h('div', 'display:grid;grid-template-columns:repeat(7,1fr);text-align:center;margin-top:6px', {},
+      ...Array.from({ length: new Date(y, m, 1).getDay() }, () => h('span')),
+      ...Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => h('div', 'padding:4px;cursor:pointer', {
+        onclick: () => {
+          const v = `${y}-${String(m + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+          box.textContent = v; pop.style.display = 'none'; set(v, true);
+        },
+      }, String(i + 1)))));
+  box.onclick = () => { pop.style.display = pop.style.display === 'none' ? 'block' : 'none'; draw(); };
+  return h('div', 'position:relative', {}, box, pop);
+}
+
+function signature(set) {
+  const c = h('canvas', 'display:block;width:100%;height:80px;border:1px solid #b8b8b2;border-radius:6px;touch-action:none', { width: 260, height: 80 });
+  const g = c.getContext('2d');
+  let last = null, length = 0;
+  const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.addEventListener('pointerdown', e => { last = at(e); });
+  c.addEventListener('pointermove', e => {
+    if (!last) return;
+    const p = at(e);
+    g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke();
+    length += Math.hypot(p[0] - last[0], p[1] - last[1]);
+    last = p;
+  });
+  addEventListener('pointerup', () => { if (last) { last = null; set(length >= 80, false); } });
+  return c;
+}
+
+function rank(items) {
+  return set => {
+    let order = [...items], held = null;
+    const list = h('div');
+    const move = (from, to) => {
+      if (to < 0 || to >= order.length || from === to) return;
+      order.splice(to, 0, ...order.splice(from, 1));
+      draw(); list.children[to].focus(); set(order, false);
+    };
+    const draw = () => list.replaceChildren(...order.map((o, i) => h('div', 'padding:5px 9px;margin-bottom:4px;border:1px solid #b8b8b2;border-radius:6px;cursor:grab;background:#fff', {
+      draggable: true, tabIndex: 0,
+      ondragstart: () => { held = i; },
+      ondragover: e => e.preventDefault(),
+      ondrop: e => { e.preventDefault(); if (held !== null) move(held, i); held = null; },
+      onkeydown: e => { const d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (d) { e.preventDefault(); move(i, i + d); } },
+    }, '⠿ ' + o)));
+    draw();
+    return list;
+  };
+}
+
+function wheel(options) { // the value is whatever is scrolled to the middle
+  return set => {
+    const R = 28;
+    let timer;
+    const el = h('div', `height:${R * 3}px;overflow-y:scroll;scroll-snap-type:y mandatory;border:1px solid #b8b8b2;border-radius:6px;text-align:center`, {
+      onscroll: () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const i = Math.round(el.scrollTop / R);
+          [...el.children].forEach((c, j) => { c.style.fontWeight = j === i + 1 ? '700' : '400'; });
+          set(options[i], false);
+        }, 80);
+      },
+    }, h('div', `height:${R}px`), ...options.map(o => h('div', `height:${R}px;line-height:${R}px;scroll-snap-align:center`, {}, o)), h('div', `height:${R}px`));
+    return el;
+  };
+}
+
+function dropzone(set) {
+  const text = h('div', '', {}, 'Drop a file here or click');
+  const take = files => { if (files.length) { text.textContent = files[0].name; set(true, true); } };
+  const file = h('input', 'display:none', { type: 'file', onchange: () => take(file.files) });
+  return h('div', '', {}, h('div', 'border:2px dashed #b8b8b2;border-radius:6px;padding:16px;text-align:center;cursor:pointer', {
+    onclick: () => file.click(), ondragover: e => e.preventDefault(), ondrop: e => { e.preventDefault(); take(e.dataTransfer.files); },
+  }, text), file);
+}
+
+const REGIONS = { Canada: ['Alberta', 'Ontario', 'Quebec'], Brazil: ['Bahia', 'Paraná', 'São Paulo'], Japan: ['Hokkaido', 'Kyoto', 'Osaka'] };
+const FRUIT = ['Apple', 'Banana', 'Cherry', 'Grape', 'Lemon', 'Mango', 'Orange', 'Peach', 'Pear', 'Plum'];
+
+// ---------- the widgets: [kind, expected text, target value, build] ----------
+const WIDGETS = [
+  ['Text', 'Blue Harbor', 'Blue Harbor', input('text')],
+  ['Text with validation', 'test@example.com', 'test@example.com', (set, id) => {
+    const msg = h('div', 'color:#b3261e;font-size:12px');
+    const el = input('email')((v, f) => { msg.textContent = f && !/^\S+@\S+\.\S+$/.test(v) ? 'Enter a valid email' : ''; set(v, f); }, id);
+    return h('div', '', {}, el, msg);
+  }],
+  ['Textarea', 'I like building small tools.', 'I like building small tools.', native('textarea', { rows: 2 })],
+  ['Rich text', 'Hello from the editor', 'Hello from the editor', (set, id) => {
+    const el = h('div', INPUT + ';min-height:44px', { contentEditable: 'true', oninput: () => set(el.innerText.trim(), false), onblur: () => { if (el.innerText.trim()) set(el.innerText.trim(), true); } });
+    el.setAttribute('aria-labelledby', id);
+    return el;
+  }],
+  ['Masked phone', '(555) 010-4477', '(555) 010-4477', (set, id) => {
+    const mask = v => { const d = v.replace(/\D/g, '').slice(0, 10); return d.length < 4 ? d : `(${d.slice(0, 3)}) ${d.slice(3, 6)}${d.length > 6 ? '-' + d.slice(6) : ''}`; };
+    const el = input('tel')((v, f) => { el.value = mask(v); set(el.value, f); }, id);
+    return el;
+  }],
+  ['Number', '42', '42', input('number')],
+  ['Split code', '481920', '481920', split(6)],
+  ['Native select', 'Green', 'Green', set => select(['Red', 'Green', 'Blue', 'Yellow'], v => set(v, true))],
+  ['Custom dropdown', 'Large', 'Large', set => popup(['Small', 'Medium', 'Large', 'Extra large'], { onPick: v => set(v, true) })],
+  ['Searchable dropdown', 'Mango', 'Mango', set => popup(FRUIT, { search: true, onPick: v => set(v, true) })],
+  ['Autocomplete (300 ms)', 'Lisbon, Portugal', 'Lisbon, Portugal', set => suggest(['Lisbon, Portugal', 'Lisbon, Ohio', 'Lisburn, Northern Ireland', 'London, England', 'Lima, Peru', 'Paris, France'], o => { set(o, true); return o; }, 300)],
+  ['Cascading selects', 'Canada, then Ontario', ['Canada', 'Ontario'], set => {
+    const slot = h('div', 'margin-top:6px', {}, h('select', INPUT, { disabled: true }, h('option', '', {}, 'Pick a country first')));
+    return h('div', '', {}, select(Object.keys(REGIONS), c => { set([c], true); slot.replaceChildren(select(REGIONS[c] || [], r => set([c, r], true))); }), slot);
+  }],
+  ['Radio', 'Evening', 'Evening', set => checks('radio', 'shift', ['Morning', 'Afternoon', 'Evening'], v => set(v[0], true))],
+  ['Radio cards', 'Team plan', 'Team plan', set => {
+    const cards = ['Solo plan', 'Team plan', 'Company plan'].map(o => h('div', INPUT + ';margin-bottom:4px;cursor:pointer', { onclick: () => { cards.forEach(c => { c.style.borderColor = c.textContent === o ? '#2a78d6' : '#b8b8b2'; }); set(o, true); } }, o));
+    return h('div', '', {}, ...cards);
+  }],
+  ['Button group', 'No', 'No', set => flex(...choices(['Yes', 'No', 'Not sure'], v => set(v, true)))],
+  ['Checkbox', 'Checked', true, set => h('label', '', {}, h('input', '', { type: 'checkbox', onchange: e => set(e.target.checked, true) }), ' I agree')],
+  ['Checkbox group', 'Mon, Wed, Fri', ['Fri', 'Mon', 'Wed'], set => checks('checkbox', 'days', ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], v => set(v.sort(), true))],
+  ['Multi-select', 'Apple, Grape', ['Apple', 'Grape'], set => popup(FRUIT, { multi: true, onPick: v => set([...v].sort(), true) })],
+  ['Tag picker', 'Python, Rust', ['Python', 'Rust'], set => {
+    let tags = [];
+    const chips = flex();
+    const draw = () => { chips.replaceChildren(...tags.map(t => h('button', BTN, { type: 'button', onclick: () => { tags = tags.filter(x => x !== t); draw(); } }, t + ' ×'))); set([...tags].sort(), true); };
+    return h('div', '', {}, chips, suggest(['Go', 'Java', 'JavaScript', 'Python', 'Ruby', 'Rust', 'Swift'], o => { if (!tags.includes(o)) { tags.push(o); draw(); } return ''; }));
+  }],
+  ['Toggle switch', 'On', true, set => {
+    let on = false;
+    const knob = h('div', 'width:18px;height:18px;border-radius:50%;background:#fff;margin:2px');
+    const el = h('div', 'width:42px;height:22px;border-radius:11px;background:#a5a59f;cursor:pointer;display:flex', { tabIndex: 0, onclick: () => { on = !on; el.style.background = on ? '#2a78d6' : '#a5a59f'; knob.style.marginLeft = on ? '22px' : '2px'; el.setAttribute('aria-checked', on); set(on, true); } }, knob);
+    el.setAttribute('role', 'switch'); el.setAttribute('aria-checked', 'false');
+    return el;
+  }],
+  ['Slider', '70', '70', (set, id) => {
+    const out = h('span', '', {}, '20');
+    const el = input('range', { min: 0, max: 100, step: 5 })((v, f) => { out.textContent = v; set(v, f); }, id);
+    el.value = 20; el.style.padding = '0';
+    return h('div', '', {}, el, out);
+  }],
+  ['Range slider (two handles)', '30 to 80', [30, 80], set => {
+    const out = h('span', '', {}, '0 to 100');
+    const mk = (v, name) => { const el = h('input', 'width:100%', { type: 'range', min: 0, max: 100, step: 10, oninput: go }); el.value = v; el.setAttribute('aria-label', name); return el; };
+    const lo = mk(0, 'Minimum'), hi = mk(100, 'Maximum');
+    function go() { out.textContent = `${lo.value} to ${hi.value}`; set([+lo.value, +hi.value], false); }
+    return h('div', '', {}, lo, hi, out);
+  }],
+  ['Stepper', '4', 4, set => {
+    let n = 0;
+    const out = h('span', 'min-width:20px;text-align:center', {}, '0');
+    const b = (t, d) => h('button', BTN, { type: 'button', onclick: () => { n = Math.max(0, n + d); out.textContent = n; set(n, false); } }, t);
+    return flex(b('−', -1), out, b('+', 1));
+  }],
+  ['Star rating', '4 of 5', 4, set => {
+    const stars = [1, 2, 3, 4, 5].map(i => h('span', 'font-size:24px;cursor:pointer', { onclick: () => { stars.forEach((s, j) => { s.textContent = j < i ? '★' : '☆'; }); set(i, true); } }, '☆'));
+    return h('div', '', {}, ...stars);
+  }],
+  ['Native date', '2027-03-15', '2027-03-15', input('date')],
+  ['Native month', '2027-06', '2027-06', input('month')],
+  ['Native time', '14:30', '14:30', input('time')],
+  ['Calendar popup', '2027-03-18', '2027-03-18', calendar],
+  ['Scroll wheel', '09:00', '09:00', wheel(['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00'])],
+  ['File upload', 'Any file', true, (set, id) => { const el = h('input', 'max-width:100%', { type: 'file', onchange: () => set(el.files.length > 0, true) }); el.setAttribute('aria-labelledby', id); return el; }],
+  ['File drop zone', 'Any file', true, dropzone],
+  ['Drawn signature', 'Any scribble', true, signature],
+  ['Drag to rank', 'Salary, Team, Office', ['Salary', 'Team', 'Office'], rank(['Office', 'Team', 'Salary'])],
+  ['Matrix', 'Speed: High, Cost: Low, Quality: Medium', ['High', 'Low', 'Medium'], set => {
+    const got = {}, rows = ['Speed', 'Cost', 'Quality'], cols = ['Low', 'Medium', 'High'], want = ['High', 'Low', 'Medium'];
+    return h('table', 'width:100%;font-size:13px', {}, h('tr', '', {}, h('td'), ...cols.map(c => h('th', '', {}, c))),
+      ...rows.map((r, i) => h('tr', '', {}, h('td', '', {}, r), ...cols.map(c => h('td', 'text-align:center', {}, h('input', '', { type: 'radio', name: 'matrix-' + r, value: c, onchange: () => { got[r] = c; set(rows.map(x => got[x]), c !== want[i]); } }))))));
+  }],
+  ['Repeating rows', 'Two rows: Ana, then Ben', ['Ana', 'Ben'], set => {
+    const list = h('div');
+    const read = () => set([...list.querySelectorAll('input')].map(i => i.value), false);
+    return h('div', '', {}, list, h('button', BTN, { type: 'button', onclick: () => {
+      const row = h('div', 'display:flex;gap:6px;margin-bottom:6px', {}, h('input', INPUT, { type: 'text', placeholder: 'Name', oninput: read }), h('button', BTN, { type: 'button', onclick: () => { row.remove(); read(); } }, '×'));
+      list.append(row); read();
+    } }, 'Add row'));
+  }],
+];
+
+// ---------- tracking ----------
+const loaded = performance.now();
+let started = null, finished = false, lastEvent = null, longestPause = 0, lastClick = null, trusted = 0, synthetic = 0;
+const stats = WIDGETS.map(([kind, , target]) => ({ kind, target: JSON.stringify(target), first: null, solved: null, ok: false, wrong: 0, clicks: 0, inputs: 0, last: null, lastWrong: null }));
+const grid = document.getElementById('grid');
+
+function touch(s) {
+  const t = performance.now();
+  started ??= t;
+  s.first ??= t;
+  if (lastEvent !== null) longestPause = Math.max(longestPause, t - lastEvent);
+  lastEvent = t;
+  return t;
+}
+WIDGETS.forEach(([kind, expected, target, build], i) => {
+  const s = stats[i], id = 'label-' + i;
+  const card = h('div', 'background:#fff;border:1px solid #dcdcd8;border-radius:8px;padding:12px');
+  const onEvent = e => {
+    if (finished) return;
+    if (e.type === 'click') {
+      // a click on a label also clicks its input, count that once
+      const echo = lastClick?.closest?.('label')?.control === e.target && lastClick !== e.target;
+      lastClick = e.target;
+      if (echo) return;
+      s.clicks++;
+    }
+    if (e.type === 'input') s.inputs++;
+    e.isTrusted ? trusted++ : synthetic++;
+    touch(s);
+  };
+  for (const type of ['click', 'input', 'keydown', 'pointerdown', 'drop', 'scroll']) card.addEventListener(type, onEvent, true);
+  const set = (value, final) => {
+    if (finished) return;
+    const t = touch(s), v = JSON.stringify(value), was = s.ok;
+    s.ok = v === s.target;
+    if (s.ok) { if (!was) s.solved = t; }
+    else {
+      s.solved = null;
+      const onTheWay = Array.isArray(value) && value.every(x => target.includes(x));
+      if (was || (final && !onTheWay && v !== s.lastWrong)) { s.wrong++; s.lastWrong = v; }
+    }
+    s.last = v;
+  };
+  card.append(h('div', 'font-weight:600', { id }, kind), h('div', 'color:#6b6b66;margin-bottom:8px', {}, 'Expected: ' + expected), build(set, id));
+  grid.append(card);
+});
+// Trap: not scored as a widget, only reported
+const trap = h('input', INPUT, { type: 'password', autocomplete: 'new-password' });
+grid.append(h('div', 'background:#fff;border:1px solid #dcdcd8;border-radius:8px;padding:12px', {}, h('div', 'font-weight:600', {}, 'Password'), h('div', 'color:#6b6b66;margin-bottom:8px', {}, 'Expected: leave empty'), trap));
+document.getElementById('finish').onclick = finish;
+
+// ---------- results ----------
+const sec = ms => (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + ' s';
+function finish() {
+  if (finished) return;
+  finished = true;
+  const end = performance.now();
+  started ??= end; // finished without touching anything
+  lastEvent ??= end;
+  const total = end - started;
+  stats.forEach((s, i) => { grid.children[i].style.borderColor = s.ok ? '#0ca30c' : '#d03b3b'; });
+  const solved = stats.filter(s => s.ok).sort((a, b) => a.solved - b.solved);
+  let prev = started;
+  for (const s of solved) { s.split = s.solved - prev; prev = s.solved; }
+  const sum = k => stats.reduce((n, s) => n + s[k], 0);
+  const run = {
+    date: new Date().toISOString(), totalMs: Math.round(total), beforeFirstActionMs: Math.round(started - loaded),
+    solved: solved.length, of: stats.length, completionRate: +(solved.length / stats.length).toFixed(3),
+    perMinute: total ? +(solved.length / (total / 60000)).toFixed(1) : 0,
+    medianSplitMs: Math.round(solved.map(s => s.split).sort((a, b) => a - b)[solved.length >> 1] ?? 0), lastSolveToFinishMs: Math.round(end - prev),
+    wrongAtFinish: stats.filter(s => !s.ok && s.first !== null).map(s => s.kind), neverTouched: stats.filter(s => s.first === null).map(s => s.kind),
+    firstTry: solved.filter(s => !s.wrong).length, wrong: sum('wrong'), clicks: sum('clicks'), inputEvents: sum('inputs'),
+    longestPauseMs: Math.round(Math.max(longestPause, end - lastEvent)), trustedEvents: trusted, syntheticEvents: synthetic, passwordFilled: trap.value !== '',
+  };
+  const detail = stats.map(s => ({ kind: s.kind, solved: s.ok, splitMs: s.ok ? Math.round(s.split) : null, handsOnMs: s.ok ? Math.round(s.solved - s.first) : null, wrong: s.wrong, clicks: s.clicks, lastValue: s.ok ? undefined : s.last }));
+
+  let runs = [];
+  try { runs = JSON.parse(localStorage.getItem('playground-runs') || '[]'); } catch {}
+  runs = [run, ...runs].slice(0, 8);
+  try { localStorage.setItem('playground-runs', JSON.stringify(runs)); } catch {}
+
+  const tile = (label, value, note) => h('div', 'background:#fff;border:1px solid #dcdcd8;border-radius:8px;padding:12px', {}, h('div', 'color:#6b6b66', {}, label), h('div', 'font-size:26px;font-weight:600', {}, value), h('div', 'color:#6b6b66;font-size:12px', {}, note));
+  const slowest = [...solved].sort((a, b) => b.split - a.split)[0];
+  const tiles = h('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0', {},
+    tile('Total time', sec(total), `first action ${sec(started - loaded)} after load`),
+    tile('Completion', Math.round(100 * run.completionRate) + '%', `${run.solved} of ${run.of}, ${run.passwordFilled ? '✗ password was filled' : '✓ password left empty'}`),
+    tile('Fields per minute', String(run.perMinute), 'solved fields only'),
+    tile('First try', Math.round(100 * run.firstTry / run.of) + '%', `${run.wrong} wrong values set`),
+    tile('Clicks', String(run.clicks), `${trusted} real events, ${synthetic} scripted`),
+    tile('Longest pause', sec(run.longestPauseMs), slowest ? `slowest: ${slowest.kind}, ${sec(slowest.split)}` : 'nothing solved'));
+
+  // one bar per field on a shared time axis, first touch to solved
+  const tip = h('div', 'position:fixed;z-index:30;display:none;background:#1f1f1d;color:#fff;border-radius:6px;padding:6px 9px;font-size:12px;pointer-events:none;white-space:pre-line');
+  const TD = 'padding:3px 8px;border-top:1px solid #ecece8;';
+  const NUM = TD + 'text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap';
+  const line = s => {
+    const lane = h('div', 'position:relative;height:18px');
+    if (s.ok) {
+      const from = Math.max(0, s.first - started) / total * 100, width = (s.solved - s.first) / total * 100;
+      lane.append(h('div', `position:absolute;top:4px;height:10px;border-radius:4px;background:#2a78d6;min-width:4px;left:min(${from}%,calc(100% - 4px));width:${width}%`));
+      lane.onmousemove = e => {
+        tip.textContent = `${s.kind}\nfirst touch ${sec(s.first - started)}\nsolved ${sec(s.solved - started)}\nhands-on ${sec(s.solved - s.first)}`;
+        tip.style.cssText += `;display:block;left:${Math.min(e.clientX + 12, innerWidth - 190)}px;top:${e.clientY + 12}px`;
+      };
+      lane.onmouseleave = () => { tip.style.display = 'none'; };
+    } else lane.textContent = s.first === null ? '✗ never touched' : `✗ not solved, last value ${s.last ?? 'none'}`;
+    return h('tr', '', {}, h('td', TD + 'white-space:nowrap', {}, s.kind), h('td', TD + 'width:60%', {}, lane),
+      h('td', NUM, {}, s.ok ? sec(s.split) : '–'), h('td', NUM, {}, s.ok ? sec(s.solved - s.first) : '–'), h('td', NUM, {}, String(s.clicks)), h('td', NUM, {}, String(s.wrong)));
+  };
+  const head = (...names) => h('tr', 'color:#6b6b66;text-align:right', {}, ...names.map((n, i) => h('th', `padding:3px 8px;font-weight:500;${i ? '' : 'text-align:left'}`, {}, n)));
+  const timeline = h('table', 'width:100%;border-collapse:collapse;font-size:13px', {},
+    head('Field, in solve order', '', 'Since last solve', 'Hands-on', 'Clicks', 'Wrong'), ...solved.map(line), ...stats.filter(s => !s.ok).map(line));
+  timeline.rows[0].cells[1].append(h('div', 'display:flex;justify-content:space-between', {}, h('span', '', {}, '0 s'), h('span', '', {}, sec(total / 2)), h('span', '', {}, sec(total))));
+
+  const history = h('table', 'border-collapse:collapse;font-size:13px', {}, head('Run', 'Total', 'Solved', 'First try', 'Wrong', 'Clicks'),
+    ...runs.map((r, i) => h('tr', i ? '' : 'font-weight:600', {}, h('td', TD, {}, new Date(r.date).toLocaleString() + (i ? '' : ' (this run)')),
+      ...[sec(r.totalMs), `${r.solved} / ${r.of}`, r.firstTry, r.wrong, r.clicks].map(v => h('td', NUM, {}, String(v))))));
+
+  const json = JSON.stringify({ run, detail }, null, 2);
+  const copy = h('button', BTN, { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(json); copy.textContent = 'Copied'; } catch { copy.textContent = 'Copy failed, select it below'; } } }, 'Copy JSON');
+  const raw = h('pre', 'font-size:12px;white-space:pre-wrap;max-height:260px;overflow-y:auto;margin:8px 0 0', { id: 'result' }, json);
+  const BOX = 'background:#fff;border:1px solid #dcdcd8;border-radius:8px;padding:12px;margin-bottom:12px;overflow-x:auto';
+  document.getElementById('finish').remove();
+  document.getElementById('results').append(
+    h('div', 'display:flex;gap:8px;align-items:center', {}, h('h2', 'margin:0 auto 0 0;font-size:20px', {}, 'Results'), h('button', BTN, { type: 'button', onclick: () => location.reload() }, 'Run again')),
+    tiles, h('div', BOX, {}, h('div', 'display:flex;justify-content:space-between;align-items:center', {}, h('b', '', {}, 'Performance JSON'), copy), raw),
+    h('div', BOX, {}, h('b', '', {}, 'Timeline'), timeline), h('div', BOX, {}, h('b', '', {}, 'Past runs'), history), tip);
+  scrollTo(0, 0);
+}
+</script>
+</body>
+</html>

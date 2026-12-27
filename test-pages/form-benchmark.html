@@ -1,0 +1,92 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Formbench • Workshop registration</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6fa;color:#172640;font:16px/1.5 system-ui;margin:0}main{max-width:740px;margin:5vh auto;padding:16px}header,footer,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{margin-bottom:24px;font-size:20px;letter-spacing:-.6px}b i{background:#444deb;color:white;border-radius:9px;padding:4px 10px;margin-right:8px}article,dialog{background:white;border:1px solid #dce2ee;border-radius:20px;padding:clamp(18px,5vw,40px);box-shadow:0 10px 36px #20355a0a;color:inherit}dialog{width:min(420px,94vw)}dialog::backdrop{background:#11244970}nav span{flex:1;border-top:4px solid #e3e8f2;padding-top:9px;font-size:14px;color:#64718a}.on{border-color:#454de5;color:#4149cc}h1{letter-spacing:-1px;font-size:clamp(24px,5vw,32px);margin:25px 0 4px}p,small{color:#586681;font-size:14px;margin:0 0 20px}label,legend{display:block;font-weight:600;font-size:15px;margin-top:16px}input,select,textarea,button,a{font:inherit;accent-color:#454de5}input:not([type=radio],[type=checkbox]),select,textarea{display:block;width:100%;border:1px solid #bbc6d7;border-radius:8px;padding:10px;margin-top:6px;background:white;color:inherit;height:48px}textarea{height:90px}fieldset{border:0;margin:18px 0;padding:0}fieldset label{display:inline-block;margin:8px 16px 0 0;font-weight:400}button,a{cursor:pointer;background:#ebeff8;border:none;color:#263858;padding:10px 16px;border-radius:9px;font-weight:600;text-decoration:none;font-size:15px}.primary{background:#414be1;color:white}button:hover,a:hover{filter:brightness(.94)}footer{border-top:1px solid #e2e7ef;margin-top:26px;padding-top:20px;flex-wrap:wrap}#stop{background:transparent;color:#596683}#error{color:#ac243a;margin-top:12px}dl{margin:0}dt,dd{padding:13px 0}dd{font-weight:700;margin:0}dl div{border-bottom:1px solid #edf0f7}small{display:block;margin:16px 0}.row>*{flex:1}[hidden]{display:none!important}@media(max-width:500px){.row{display:block}nav span{font-size:12px}footer{gap:4px}button{padding:9px}}
+</style>
+<main><header><b><i>≋</i> Formbench</b><button id=stop>End run</button></header>
+<article id=task><nav><span>01 · Profile</span><span>02 · Session</span><span>03 · Extras</span></nav>
+<h1>Workshop registration</h1><p>Use fictional details. All fields are required unless marked optional.</p>
+<form id=flow novalidate autocomplete=off>
+<section>
+<label>Full name<input name=fullName required></label>
+<label>Email address<input name=email type=email required></label>
+<label>Organization type<select name=org required><option value="">Choose one</option><option>Company</option><option>School</option><option>Independent</option></select></label>
+<label hidden id=extra>Organization name<input name=organization disabled required></label>
+<label>What would you like to learn?<textarea name=goals required></textarea></label>
+</section>
+<section hidden>
+<fieldset><legend>Attendance</legend><label><input type=radio name=mode value=remote required> Online</label><label><input type=radio name=mode value=local> In person</label></fieldset>
+<div class=row><label>Workshop date<input name=date type=date required></label><label>Start time<input name=time type=time required></label></div>
+<fieldset><legend>Topics (choose at least one)</legend><label><input type=checkbox name=topic value=design> Design</label><label><input type=checkbox name=topic value=code> Coding</label><label><input type=checkbox name=topic value=data> Data</label></fieldset>
+<button type=button id=openDialog>Choose skill level</button> <output id=levelText></output>
+<input type=hidden name=level>
+</section>
+<section hidden>
+<label>Group size (1–10)<input type=number name=size min=1 max=10 required></label>
+<label>Practice time in minutes (optional) · <output id=minutes>30</output><input name=practice type=range min=0 max=60 value=30></label>
+<label>Badge color (optional)<input type=color name=color value="#414be1"></label>
+<label>Sample attachment (optional)<input type=file name=sample></label>
+<label><input type=checkbox name=confirm required> I confirm this is a test registration.</label>
+</section>
+<div role=alert id=error></div>
+<footer><button type=button id=back>Back</button><small id=progress></small><button class=primary id=next>Continue</button></footer></form>
+<dialog><form id=picker><h2>Skill level</h2><label>Experience<select name=experience required><option value="">Choose one</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label><footer><button type=button id=cancel>Cancel</button><button class=primary>Save level</button></footer></form></dialog>
+</article>
+<article hidden id=results><h1>Run results</h1><dl></dl><small>Completion counts filled required fields across all steps, including active conditional fields. Each group counts once. Timing starts on first interaction. Interactions count clicks and edits (one per typing session). Each blocked attempt counts as one error.</small><footer><button onclick="location.reload()">New run</button><a download="metrics.json" class=primary>Download JSON</a></footer></article>
+<small>Local test only · No data leaves this page.</small></main>
+<script>
+const $=s=>document.querySelector(s), f=$('#flow'), fields=f.elements, modal=$('dialog'), pages=[...document.querySelectorAll('section')];
+let step=0,start=null,actions=0,errors=0,editing=null;
+function tick(){start??=performance.now()}
+for(const type of ['click','input','change','keydown','focusout']) document.addEventListener(type,e=>{
+ if(window.formMetrics)return;
+ const t=e.target;
+ if(type==='focusout'){editing=null;return}
+ tick();
+ if(type==='keydown')return;
+ if(type==='click'){
+ if(!t.closest('label')||t.matches('input,textarea,select'))actions++;
+ editing=null;
+ }else if(!['radio','checkbox'].includes(t.type)&&editing!==t){actions++;editing=t}
+},true);
+function sync(){
+ const active=['Company','School'].includes(fields.org.value);
+ $('#extra').hidden=fields.organization.disabled=!active;
+ $('#minutes').value=fields.practice.value;
+}
+f.oninput=sync;f.onchange=sync;
+function show(i){
+ step=i;sync();pages.forEach((p,j)=>p.hidden=i!==j);
+ document.querySelectorAll('nav span').forEach((s,j)=>s.classList.toggle('on',j<=i));
+ $('#back').hidden=!i;$('#progress').textContent='Step '+(i+1)+' of 3';
+ $('#next').textContent=i===2?'Submit':'Continue';$('#error').textContent='';
+}
+$('#back').onclick=()=>show(step-1);
+$('#openDialog').onclick=()=>modal.showModal();
+$('#cancel').onclick=()=>modal.close();
+$('#picker').addEventListener('invalid',()=>errors++,true);
+$('#picker').onsubmit=e=>{
+ e.preventDefault();fields.level.value=$('#levelText').value=e.target.elements.experience.value;modal.close();$('#error').textContent='';
+};
+function groups(){sync();return [['fullName','email','org','organization','goals'],['mode','date','time','topic','level'],['size','confirm']].map(list=>list.filter(n=>!fields[n].disabled))}
+function filled(n){return [...f.querySelectorAll('[name="'+n+'"]')].some(t=>['radio','checkbox'].includes(t.type)?t.checked:!!t.value.trim())}
+f.onsubmit=e=>{
+ e.preventDefault();tick();
+ const g=groups();
+ for(let i=0;i<=step;i++)for(const n of g[i]){
+ const t=f.querySelector('[name="'+n+'"]');
+ if(!filled(n)||!t.validity.valid){
+ errors++;if(i!==step)show(i);
+ $('#error').textContent=n==='level'?'Choose and save a skill level.':n==='topic'?'Select at least one topic.':t.validationMessage||'Complete the highlighted field.';
+ (n==='level'?$('#openDialog'):t).focus();return;
+ }}
+ if(step<2)show(step+1);else finish(true);
+};
+function finish(success){
+ const elapsed=start===null?0:Math.round(performance.now()-start),names=groups().flat(),count=names.filter(filled).length;
+ const m=window.formMetrics={completionRate:Math.round(10000*count/names.length)/100,executionTimeMs:elapsed,interactionCount:actions,errorCount:errors,success};
+ $('#task').hidden=$('#stop').hidden=true;$('#results').hidden=false;
+ $('dl').innerHTML=Object.entries({'Completion rate':m.completionRate+'% ('+count+'/'+names.length+')','Execution time':(elapsed/1000).toFixed(3)+' s','Interaction count':actions,'Error count':errors,'Submission':success?'Successful':'Incomplete'}).map(([k,v])=>'<div class=row><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('');
+ $('a').href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(m,null,2));
+}
+$('#stop').onclick=()=>finish(false);show(0);
+</script></html>
