@@ -4,7 +4,7 @@ Chrome extension + local Node bridge that lets Claude Code act on web pages (fil
 
 ## Status
 
-SPEC §14 steps 1 to 3 done (2026-12-25): Claude fills `test/form.html` and asks about what it doesn't know. Not yet tried on real job sites. Step 4 in progress: page diff done (actions return only changes since the last page Claude saw). Next: ledger and helper. Until then failed fields go straight to the user, and the panel shows no pills.
+SPEC §14 steps 1 to 3 done (2026-12-25): Claude fills `test/form.html` and asks about what it doesn't know. Not yet tried on real job sites. Step 4 in progress: page diff done (actions return only changes since the last page Claude saw). Next: ledger and helper. Until then failed fields go straight to the user, and the panel shows no field pills. The chat shows each tool call as a pill, in order with the messages.
 
 Test with `npm test` (headless Chrome; `CHROME` env var overrides the browser path). Tests use port 8788, so they run alongside a live bridge on 8787. Dev prefers fast iteration: only run tests for architectural changes. The tests don't call Claude. For a live run, set `KNOWLEDGE_DIR` to a folder with made-up files. Update this section as steps land.
 

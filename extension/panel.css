@@ -390,6 +390,26 @@ body:not(.tab-context) #contextView,
   content: "# ";
 }
 
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.pill {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--line);
+  background: var(--soft);
+  font-size: var(--text-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.pill.failed {
+  border-color: var(--dot-off);
+  color: var(--dot-off);
+}
+
 #ticker {
   min-height: 1.5em;
   font-size: var(--text-sm);

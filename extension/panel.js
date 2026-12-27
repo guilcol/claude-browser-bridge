@@ -132,7 +132,8 @@ const handlers = {
     const tab = app && await chrome.tabs.get(app.tabId).catch(() => null);
     send({ type: 'result', id, result, ...(tab && { tab: about(tab) }) });
   },
-  say({ text, me, note }) { addMessage(text, me, note); },
+  say(m) { addEntry(m); },
+  tool_failed({ n }) { pills.get(n)?.classList.add('failed'); },
   filled({ text }) { tick(`✓ ${text}`); },
   context({ percent }) { showContext(percent); },
   status(m) {
@@ -140,7 +141,7 @@ const handlers = {
     statusText = m.text || '';
     if ('app' in m) app = m.app;
     if ('context' in m) showContext(m.context);
-    if (m.chat) { $('chat').replaceChildren(); m.chat.forEach(c => addMessage(c.text, c.me, c.note)); }
+    if (m.chat) { $('chat').replaceChildren(); entries = 0; pills.clear(); m.chat.forEach(addEntry); }
     render();
     showTab();
   },
@@ -167,9 +168,22 @@ function tick(text) {
   clearTimeout(tickTimer);
   tickTimer = setTimeout(() => { t.className = 'gone'; }, 2000);
 }
-function addMessage(text, me, note) {
-  const div = Object.assign(document.createElement('div'), { className: note ? 'note' : 'msg' + (me ? ' me' : ''), textContent: text });
-  $('chat').append(div);
+// One entry per item of the bridge's chat, in order. Tool calls in a row share one group of pills.
+let entries = 0;
+const pills = new Map();  // chat index -> pill, to mark failures
+function addEntry({ text, me, note, tool, failed }) {
+  const n = entries++;
+  let div;
+  if (tool) {
+    let group = $('chat').lastElementChild;
+    if (!group?.classList.contains('tools')) $('chat').append(group = Object.assign(document.createElement('div'), { className: 'tools' }));
+    div = Object.assign(document.createElement('span'), { className: 'pill' + (failed ? ' failed' : ''), textContent: text });
+    group.append(div);
+    pills.set(n, div);
+  } else {
+    div = Object.assign(document.createElement('div'), { className: note ? 'note' : 'msg' + (me ? ' me' : ''), textContent: text });
+    $('chat').append(div);
+  }
   div.scrollIntoView({ block: 'nearest' });
 }
 function showContext(percent) {

@@ -13,7 +13,7 @@ const MODELS = ['haiku', 'sonnet', 'opus'], EFFORTS = ['low', 'medium', 'high', 
 
 export class Panel {
   app = null;       // { tabId, title, url }
-  chat = [];        // [{ text, me }], replayed when the panel reopens
+  chat = [];        // [{ text, me, note, tool, failed }], replayed when the panel reopens
   working = false;
   statusText = '';
   contextPercent = null;  // share of Claude's context window in use  // what Claude is doing, shown in the panel's status bar
@@ -84,6 +84,9 @@ export class Panel {
   say(text, me = false) { this.on.log?.(me ? 'user' : 'claude', text); this.chat.push({ text, me }); this.#send({ type: 'say', text, me }); }
   status(working, text = '') { this.working = working; this.statusText = text; this.#send({ type: 'status', working, text }); }
   note(text) { this.on.log?.('note', text); this.chat.push({ text, note: true }); this.#send({ type: 'say', text, note: true }); }
+  // A tool call, shown as a pill. Returns its index in the chat, for toolFailed.
+  tool(text) { this.chat.push({ text, tool: true }); this.#send({ type: 'say', text, tool: true }); return this.chat.length - 1; }
+  toolFailed(n) { const c = this.chat[n]; if (!c?.tool) return; c.failed = true; this.#send({ type: 'tool_failed', n }); }
   knowledge(list) { this.#send({ type: 'knowledge', ...list }); }
   context(percent) { this.contextPercent = percent; this.#send({ type: 'context', percent }); }
   filled(label) { this.filledCount = (this.filledCount || 0) + 1; this.#send({ type: 'filled', text: label }); }

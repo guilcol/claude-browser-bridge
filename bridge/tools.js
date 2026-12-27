@@ -8,20 +8,24 @@ const MAX_TEXT = 30000;
 // state: { stopped, stops }. stopped holds until the user's next message, stops counts every Stop.
 export function createTools(panel, knowledge, state, log = () => {}) {
   const reply = text => ({ content: [{ type: 'text', text }] });
-  // doing(args) is the status line shown while the tool runs.
+  // doing(args) is the status line shown while the tool runs, and its pill in the chat.
   const define = (name, description, schema, run, doing) => tool(name, description, schema, async args => {
     log('tool', `${name} ${JSON.stringify(args)}`);
+    let pill;
     try {
       if (state.stopped) throw Error('stopped by the user');
-      if (doing) panel.status?.(true, doing(args));
+      const label = doing ? doing(args) : name;
+      panel.status?.(true, label);
+      pill = panel.tool?.(label);
       const text = await run(args);
       log('result', text);
       return reply(text);
     } catch (e) {
+      if (pill != null) panel.toolFailed?.(pill);
       log('result', `Error: ${e.message}`);
       return { ...reply(`Error: ${e.message}`), isError: true };
     } finally {
-      if (doing && !state.stopped) panel.status?.(true, 'Thinking');
+      if (!state.stopped) panel.status?.(true, 'Thinking');
     }
   });
 
