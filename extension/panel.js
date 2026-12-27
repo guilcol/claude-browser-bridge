@@ -87,8 +87,35 @@ async function isLive(tabId, { frameId, documentId }) {
   } catch { return false; }
 }
 
+// The visible part of the tab as a JPEG, password fields hidden, shrunk to keep Claude's token cost down.
+const SHOT_EDGE = 1280;
+async function screenshot(message) {
+  const { tabId } = app;
+  if (message.id) {
+    const r = await act({ do: 'reveal', id: message.id });
+    if (!r.ok) return r;
+  }
+  const tab = await chrome.tabs.get(tabId);
+  if (!tab.active) return { ok: false, reason: 'the tab is not in front, ask the user to switch to it' };
+  await waitLoaded(tabId);
+  const masking = on => inPage({ tabId, allFrames: true }, { do: 'mask', on }).catch(() => {});
+  let url;
+  try {
+    await masking(true);
+    await sleep(50);  // let the page repaint
+    url = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 80 });
+  } finally { await masking(false); }
+  const image = await createImageBitmap(await (await fetch(url)).blob());
+  const scale = Math.min(1, SHOT_EDGE / Math.max(image.width, image.height));
+  const canvas = new OffscreenCanvas(Math.round(image.width * scale), Math.round(image.height * scale));
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  const data = await readBase64(await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.7 }));
+  return { ok: true, data, mimeType: 'image/jpeg', width: canvas.width, height: canvas.height };
+}
+
 async function act(message) {
   const { tabId } = app;
+  if (message.do === 'screenshot') return screenshot(message);
   if (message.do === 'snapshot') {
     try { return await snapshot(tabId, message); }
     catch { await sleep(500); return snapshot(tabId, message); }  // it may have navigated halfway
@@ -133,6 +160,7 @@ const handlers = {
     send({ type: 'result', id, result, ...(tab && { tab: about(tab) }) });
   },
   say(m) { addEntry(m); },
+  tool_image({ n, image }) { const p = pills.get(n); if (p) addThumb(p, image); },
   tool_failed({ n }) { const p = pills.get(n); p?.classList.add('failed'); p?.closest('.tools').classList.add('failed'); },
   filled({ text }) { tick(`✓ ${text}`); },
   context({ percent }) { showContext(percent); },
@@ -173,7 +201,16 @@ function tick(text) {
 const MAX_PILLS = 4;
 let entries = 0;
 const pills = new Map();  // chat index -> pill, to mark failures
-function addEntry({ text, me, note, tool, failed }) {
+// What Claude saw, as a thumbnail on the pill. Click to view it large.
+function addThumb(pill, { data, mimeType }) {
+  const src = `data:${mimeType};base64,${data}`;
+  pill.classList.add('shot');
+  pill.prepend(Object.assign(document.createElement('img'), { src, alt: '' }));
+  pill.title = 'Show what Claude saw';
+  pill.onclick = () => { $('viewerImg').src = src; $('viewer').hidden = false; };
+}
+$('viewer').onclick = () => { $('viewer').hidden = true; };
+function addEntry({ text, me, note, tool, failed, image }) {
   const n = entries++;
   let div;
   if (tool) {
@@ -185,6 +222,7 @@ function addEntry({ text, me, note, tool, failed }) {
     }
     const list = group.lastElementChild;
     div = Object.assign(document.createElement('span'), { className: 'pill' + (failed ? ' failed' : ''), textContent: text });
+    if (image) addThumb(div, image);
     list.append(div);
     pills.set(n, div);
     if (failed) group.classList.add('failed');

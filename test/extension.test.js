@@ -87,6 +87,17 @@ test('fills the main page and an iframe', async () => {
   assert.equal(get('LinkedIn').value, 'in/sam');
 });
 
+test('screenshot of the visible tab, password fields shown again after', async () => {
+  const r = await bridge.act({ do: 'screenshot', id: get('Full name').id });
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(r.mimeType, 'image/jpeg');
+  assert.ok(Buffer.from(r.data, 'base64').subarray(0, 2).equals(Buffer.from([0xff, 0xd8])));
+  assert.ok(r.width > 0 && r.width <= 1280 && r.height <= 1280);
+  assert.equal(await form.evaluate('document.getElementById("pw").style.visibility'), '');
+  assert.ok(logged.some(l => /^page screenshot 0-\d+ "Full name" → ok \(\d+ ms\)$/.test(l)), logged.join('\n'));
+  assert.ok(!logged.some(l => l.includes(r.data.slice(0, 40))));
+});
+
 test('Stop reaches the bridge', async () => {
   bridge.status(true);
   await until(async () => (await panelTab.evaluate(`document.getElementById('go').textContent`)) === '■ Stop', 'the panel to update');

@@ -94,6 +94,7 @@ The SDK runs its own copy of Claude Code, which uses the same login as the insta
 |---|---|
 | `read_page()` | Full snapshot plus page text |
 | `fill([{id, value, source}])` | Sets any number of fields of any kind except files |
+| `screenshot(id?)` | JPEG of the visible tab, password fields hidden, long edge at most 1280 px. `id` scrolls to that element first. The image shows on its pill |
 | `click(id)` | Clicks, for Next, "Add another", modals and so on |
 | `scroll(id)` | Scrolls a list or the page |
 | `upload(id, file, source)` | Attaches a file from `knowledge/` |

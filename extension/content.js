@@ -802,6 +802,34 @@
     });
   }
 
+  // ---------- screenshot ----------
+
+  // Before a screenshot: bring an element into view.
+  async function reveal({ id }) {
+    const { el } = find(id);
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    return { ok: true };
+  }
+  // Hides password fields while the panel captures the tab, then shows them again.
+  const masked = new Map();  // element -> its inline visibility before
+  function mask({ on }) {
+    if (on) {
+      (function walk(el) {
+        if (el.localName === 'input' && kindOf(el) === 'password' && !masked.has(el)) {
+          masked.set(el, [el.style.getPropertyValue('visibility'), el.style.getPropertyPriority('visibility')]);
+          el.style.setProperty('visibility', 'hidden', 'important');
+        }
+        for (const c of kids(el)) walk(c);
+      })(document.documentElement);
+    } else {
+      for (const [el, [value, priority]] of masked) {
+        if (value) el.style.setProperty('visibility', value, priority); else el.style.removeProperty('visibility');
+      }
+      masked.clear();
+    }
+    return { ok: true };
+  }
+
   // ---------- probe (dev tool) ----------
 
   // While on, each real click or key the user makes becomes a step: the DOM before and 1s after, and what we make of it.
@@ -896,7 +924,7 @@
     return { ok: true };
   }
 
-  const actions = { snapshot, fill, check, cleanup, click, type, press: pressKey, scroll, upload, settle, probe };
+  const actions = { snapshot, fill, check, cleanup, click, type, press: pressKey, scroll, upload, settle, probe, reveal, mask };
 
   globalThis.jobAgent = {
     async run(message) {

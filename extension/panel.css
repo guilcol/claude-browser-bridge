@@ -425,6 +425,39 @@ body:not(.tab-context) #contextView,
   overflow-wrap: anywhere;
 }
 
+.pill.shot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  cursor: pointer;
+}
+
+.pill.shot img {
+  height: 1.4em;
+  border: 1px solid var(--line);
+}
+
+#viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2);
+  background: rgb(0 0 0 / 0.7);
+  cursor: zoom-out;
+}
+
+#viewer[hidden] {
+  display: none;
+}
+
+#viewer img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
 .pill.failed {
   border-color: var(--dot-off);
   color: var(--dot-off);
