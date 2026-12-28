@@ -1,12 +1,12 @@
 # Claude Browser Bridge
 
-Chrome extension + local Node bridge that lets Claude Code act on web pages (fill forms, read, click) via the Agent SDK. Single user (the developer).
+Chrome and Firefox extension (one codebase) + local Node bridge that lets Claude Code act on web pages (fill forms, read, click) via the Agent SDK. Single user (the developer).
 
 ## Status
 
 SPEC §14 steps 1 to 3 done (2026-12-25): Claude fills `test/form.html` and asks about what it doesn't know. Not yet tried on real job sites. Step 4 in progress: page diff done (actions return only changes since the last page Claude saw). Next: ledger and helper. Until then failed fields go straight to the user, and the panel shows no field pills. The chat shows each tool call as a pill, in order with the messages.
 
-Test with `npm test` (headless Chrome; `CHROME` env var overrides the browser path). Tests use port 8788, so they run alongside a live bridge on 8787. Dev prefers fast iteration: only run tests for architectural changes. The tests don't call Claude. For a live run, set `KNOWLEDGE_DIR` to a folder with made-up files. Update this section as steps land.
+Test with `npm test` (headless Chrome and Firefox; `CHROME` and `FIREFOX` env vars override the browser paths). Tests use port 8788, so they run alongside a live bridge on 8787. Dev prefers fast iteration: only run tests for architectural changes. The tests don't call Claude. For a live run, set `KNOWLEDGE_DIR` to a folder with made-up files. Update this section as steps land.
 
 When a run goes wrong, read the newest file in `logs/`. It holds personal data, so never copy it into the repo.
 
@@ -36,5 +36,5 @@ When a run goes wrong, read the newest file in `logs/`. It holds personal data, 
 - Knowledge: user and Claude both add; only the user deletes. Claude saves only what the user stated
 - Every filled value has a `source`
 - No site-specific code
-- Bridge binds `127.0.0.1` only and accepts only the extension's origin
+- Bridge binds `127.0.0.1` only and accepts only the extension's origin (Firefox: `moz-extension://` plus the token in `extension/firefox-token.txt`, never commit it)
 - `knowledge/` holds personal data: git-ignored, never commit it

@@ -3,3 +3,4 @@ knowledge/
 .env
 .claude/settings.local.json
 logs/
+extension/firefox-token.txt

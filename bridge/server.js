@@ -1,6 +1,6 @@
 // The connection to the side panel: one panel at a time, one application at a time.
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { WebSocketServer } from 'ws';
 
 // Chrome derives the extension's id from the key in its manifest.
@@ -8,6 +8,21 @@ const { key } = JSON.parse(readFileSync(new URL('../extension/manifest.json', im
 const extensionId = createHash('sha256').update(Buffer.from(key, 'base64')).digest('hex').slice(0, 32)
   .replace(/./g, c => String.fromCharCode(97 + parseInt(c, 16)));
 export const ORIGIN = `chrome-extension://${extensionId}`;
+
+// Firefox picks a random id per install, so there the panel proves itself with a token from its own folder,
+// which web pages and other add-ons can't read. Git-ignored, made on first run.
+const tokenFile = new URL('../extension/firefox-token.txt', import.meta.url);
+function firefoxToken() {
+  try { const token = readFileSync(tokenFile, 'utf8').trim(); if (token) return token; } catch {}
+  const token = randomBytes(32).toString('hex');
+  writeFileSync(tokenFile, token);
+  return token;
+}
+const TOKEN = firefoxToken();
+function allowed({ origin, req }) {
+  if (origin === ORIGIN) return true;
+  return /^moz-extension:\/\/[\w-]+$/.test(origin ?? '') && new URL(req.url, 'ws://127.0.0.1').searchParams.get('token') === TOKEN;
+}
 
 const MODELS = ['haiku', 'sonnet', 'opus'], EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -26,7 +41,7 @@ export class Panel {
   // on: { chat(text), stop(), fresh(), closed(), settings({ model, effort }), probe(message), knowledge(message), log(kind, text) }
   constructor(on, port = 8787) {
     this.on = on;
-    this.server = new WebSocketServer({ host: '127.0.0.1', port, verifyClient: ({ origin }) => origin === ORIGIN });
+    this.server = new WebSocketServer({ host: '127.0.0.1', port, verifyClient: allowed });
     this.server.on('connection', socket => this.#connect(socket));
   }
 

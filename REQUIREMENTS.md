@@ -1,12 +1,12 @@
 # Claude Browser Bridge: Functional Requirements
  
-A Chrome extension that lets Claude act on any web page. A small local process connects it to Claude Code on the user's own subscription.
+A Chrome and Firefox extension that lets Claude act on any web page. A small local process connects it to Claude Code on the user's own subscription.
  
 The developer is the only user.
  
 ## 1. Setup
  
-- 1.1 One repo holds the Chrome extension and the local process.
+- 1.1 One repo holds the extension (Chrome and Firefox) and the local process.
 - 1.2 Uses the local Claude Code login. No API key.
 - 1.3 One command starts the process. The extension is loaded unpacked.
  
@@ -61,7 +61,6 @@ The developer is the only user.
  
 - API keys and other AI providers
 - Other users and Chrome Web Store release
-- Firefox
 - Finding jobs or applying to several at once
 - Creating accounts or solving CAPTCHAs
  

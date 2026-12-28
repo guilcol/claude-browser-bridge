@@ -41,13 +41,25 @@ export async function launch() {
     return target;
   }
   const targets = async () => (await send('Target.getTargets')).targetInfos;
+  // The same tab interface as firefox.js.
+  async function tabOf(targetId) {
+    const target = await attach(targetId);
+    return Object.assign(target, {
+      navigate: url => target.send('Page.navigate', { url }),
+      close: () => send('Target.closeTarget', { targetId }),
+    });
+  }
+  const open = async url => tabOf((await send('Target.createTarget', { url, background: true })).targetId);
+  // Installs an extension folder for this run. Returns its origin.
+  const install = async folder => `chrome-extension://${(await send('Extensions.loadUnpacked', { path: folder })).id}`;
   async function close() {
     const exited = new Promise(r => chrome.once('exit', r));
     send('Browser.close').catch(() => {});
     await exited;
     try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
   }
-  return { send, attach, targets, close };
+  const first = await tabOf((await until(async () => (await targets()).find(t => t.type === 'page'), 'a tab')).targetId);
+  return { first, open, install, send, attach, targets, close };
 }
 
 export async function until(check, what, ms = 10000) {

@@ -1,4 +1,4 @@
-// Side panel: chat, plus running content.js in the page for the bridge.
+// Side panel (Firefox: sidebar): chat, plus running content.js in the page for the bridge.
 const BRIDGE = `ws://127.0.0.1:${new URLSearchParams(location.search).get('port') || 8787}`;  // tests pass their own port
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -175,8 +175,14 @@ const handlers = {
   },
 };
 
-function connect() {
-  ws = new WebSocket(BRIDGE);
+// Firefox gives the extension a random origin, so the bridge knows it by a token it writes into this folder.
+async function bridgeUrl() {
+  if (location.protocol !== 'moz-extension:') return BRIDGE;
+  const token = await fetch('firefox-token.txt', { cache: 'no-store' }).then(r => r.text()).catch(() => '');
+  return `${BRIDGE}/?token=${encodeURIComponent(token)}`;
+}
+async function connect() {
+  ws = new WebSocket(await bridgeUrl());
   ws.onopen = () => { connected = true; statusText = ''; sendSettings(); send({ type: 'start' }); render(); };
   ws.onmessage = e => { const m = JSON.parse(e.data); handlers[m.type]?.(m); };
   ws.onclose = e => {

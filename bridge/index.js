@@ -143,7 +143,7 @@ const panel = new Panel({
   log,
 });
 
-panel.server.on('listening', () => console.log('Bridge running. Open the side panel in Chrome.'));
+panel.server.on('listening', () => console.log('Bridge running. Open the side panel in Chrome or Firefox.'));
 panel.server.on('error', e => {
   console.error(e.code === 'EADDRINUSE' ? 'Port 8787 is in use. Is the bridge already running?' : e.message);
   process.exit(1);

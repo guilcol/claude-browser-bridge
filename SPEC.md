@@ -1,6 +1,6 @@
 # Claude Browser Bridge: Technical Specification
 
-A Chrome extension and a small local process, the bridge, in one repo. Claude Code does the thinking on the user's own subscription. One user, one page at a time, no API key.
+A Chrome and Firefox extension and a small local process, the bridge, in one repo. Claude Code does the thinking on the user's own subscription. One user, one page at a time, no API key.
 
 ```
 Side panel  ⇄  WebSocket on 127.0.0.1  ⇄  Bridge (Node)  ⇄  Claude Code
@@ -37,10 +37,11 @@ knowledge/          git-ignored
   notes.md          text added by the user or Claude, editable by hand
 test/
   form.html         practice application
-  content.test.js   runs content.js on it in headless Chrome
+  content.test.js   runs content.js on it in headless Chrome and Firefox
   extension.test.js the real extension with the real bridge connection
   bridge.test.js    submit guard, knowledge and tools, without Chrome
   chrome.js         starts headless Chrome for the tests
+  firefox.js        the same for Firefox
 package.json
 ```
 
@@ -52,7 +53,7 @@ package.json
 
 1. Log in to Claude Code once.
 2. `npm start` runs the bridge.
-3. Load `extension/` unpacked in Chrome.
+3. Load `extension/` unpacked in Chrome, or as a temporary add-on in Firefox.
 
 ## 2. Claude session
 
@@ -269,7 +270,7 @@ JSON on `ws://127.0.0.1:8787`.
 
 IDs work only on the document that was last read. After a page change, actions with old IDs are refused.
 
-The bridge listens only on `127.0.0.1` and accepts only the extension's own origin, `chrome-extension://<id>`. The `key` in `manifest.json` keeps that ID fixed. One panel at a time: a second one replaces the first.
+The bridge listens only on `127.0.0.1` and accepts only the extension's own origin, `chrome-extension://<id>`. The `key` in `manifest.json` keeps that ID fixed. Firefox gives each install a random `moz-extension://` origin, so there the panel must also send the token the bridge wrote to `extension/firefox-token.txt` (git-ignored). One panel at a time: a second one replaces the first.
 
 Closing the panel pauses the work. The bridge keeps the session, so reopening the panel continues it. Restarting the bridge loses the session but not `answers.md`.
 

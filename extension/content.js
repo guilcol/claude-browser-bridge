@@ -28,6 +28,7 @@
   // ---------- walking the page ----------
 
   function shadow(el) {
+    if (el.openOrClosedShadowRoot !== undefined) return el.openOrClosedShadowRoot;  // Firefox
     try { if (globalThis.chrome?.dom?.openOrClosedShadowRoot && el instanceof HTMLElement) return chrome.dom.openOrClosedShadowRoot(el); } catch {}
     return el.shadowRoot;
   }

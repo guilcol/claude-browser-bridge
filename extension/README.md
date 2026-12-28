@@ -1,11 +1,11 @@
 # extension/
 
-Chrome MV3 extension. Reads and changes the page, shows the chat. Decides nothing: Claude decides, the bridge relays, this folder executes.
+MV3 extension for Chrome and Firefox. Reads and changes the page, shows the chat. Decides nothing: Claude decides, the bridge relays, this folder executes.
 
 | File | Role |
 |---|---|
 | `manifest.json` | Permissions: `sidePanel`, `scripting`, `tabs`, all URLs. `key` pins the extension id the bridge accepts as origin |
-| `background.js` | One line: clicking the icon opens the side panel |
+| `background.js` | Clicking the icon opens the side panel (Firefox: toggles the sidebar) |
 | `panel.html/css/js` | Side panel. Chat UI, WebSocket to the bridge (`ws://127.0.0.1:8787`), runs `content.js` in the page |
 | `content.js` | Everything that touches the page: snapshot, fill, click, type, press, scroll, upload, settle |
 
@@ -30,7 +30,7 @@ Claude → bridge tool call → WS {type:'action', id, action} → panel.js act(
 
 `collect()` (content.js) walks `document.body` recursively:
 
-1. **Walk**: `kids()` enters open and closed shadow roots (`chrome.dom.openOrClosedShadowRoot`) and slot assignments. Skips `script/style/noscript/template/svg/head`. Iframes are skipped; each frame runs its own copy and `panel.js snapshot()` merges them. A visible CAPTCHA iframe sets `captcha: true`.
+1. **Walk**: `kids()` enters open and closed shadow roots (`chrome.dom.openOrClosedShadowRoot`, in Firefox `el.openOrClosedShadowRoot`) and slot assignments. Skips `script/style/noscript/template/svg/head`. Iframes are skipped; each frame runs its own copy and `panel.js snapshot()` merges them. A visible CAPTCHA iframe sets `captcha: true`.
 2. **Heading tracking**: the last visible `h1-h6` / `role=heading` becomes the `section` of fields after it (unless a fieldset/group label is closer).
 3. **Classify**: `kindOf(el)` maps tag + `type` + ARIA role to a kind, or `null` to skip:
    - fields: `text date richtext dropdown combobox radio checkbox file`
@@ -82,6 +82,7 @@ The bridge turns items into text lines in `bridge/page.js` (`line`, `format`) an
 
 ## Gotchas
 
+- Firefox: random origin per install, so `panel.js` sends the token from `firefox-token.txt`, written by the bridge. The manifest sets a CSP because Firefox's default one can upgrade `ws:` to `wss:`. No access to `file:` pages. Chrome and Firefox each ignore the other's manifest keys, with a warning.
 - The side panel holds focus, so Chrome sends no focus events to the page. `focus()`/`blur()` dispatch them by hand when the real ones don't fire.
 - Events are `composed: true` so they cross shadow boundaries.
 - `settle()` ignores style attribute changes, or animations would keep it waiting.

@@ -123,7 +123,8 @@ select {
 }
 
 #settings select {
-  width: 23ch;
+  flex: 1 1 0;
+  max-width: 23ch;
 }
 
 select:hover {
@@ -490,6 +491,7 @@ body:not(.tab-context) #contextView,
 
 #settings {
   display: flex;
+  flex-wrap: wrap;  /* Firefox's sidebar is narrow */
   align-items: center;
   gap: var(--space-2);
 }
