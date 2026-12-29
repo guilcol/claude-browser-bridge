@@ -1,36 +1,51 @@
 # Claude Browser Bridge
 
-Chrome and Firefox extension that lets Claude act on any web page: fill forms, read, click. A local Node process (the bridge) connects it to Claude Code on your own subscription. No API key. Only you can submit.
+A browser extension that lets Claude fill out forms, click and read on any web page.
 
-**Status:** Claude fills forms and asks about what it doesn't know. Review, field pills and the Knowledge tab are not built yet. **Check the form yourself before you submit.**
+You open a side panel, say "fill this out", and Claude works through the page.
 
-Tests: `npm test` (needs Chrome, or another Chromium browser set in `CHROME`; Firefox tests are skipped if it isn't installed, `FIREFOX` sets its path). They use port 8788, so a running bridge on 8787 is fine.
+It works in Chrome and Firefox, and runs on your Claude Code login, so you don't need an API key.
+
+**It makes mistakes, so check the form before you send it.** Claude is told not to submit unless you say it can, but that's an instruction, not a hard lock.
+
+## Setup
+
+You need Node and Claude Code, logged in.
+
+1. Run `npm install`, then `npm start`. Leave it running.
+2. Load the extension:
+   - **Chrome:** go to `chrome://extensions`, turn on Developer mode, click Load unpacked and pick the `extension/` folder.
+   - **Firefox (162 or newer):** go to `about:debugging#/runtime/this-firefox`, click Load Temporary Add-on and pick `extension/manifest.json`. Firefox forgets it when you restart, so you'll have to load it again.
+3. Open a page with a form and click the extension icon.
+4. In the context tab, add your resume, notes or anything else Claude should know about you (PDF, DOCX, TXT or MD).
+5. Go back to the chat tab and tell it what to do.
+
+## Your data
+
+Your files stay in the `knowledge/` folder on your computer, which git ignores. Claude does read them, along with the page you're on, so that text gets sent to Anthropic. Files you add under Attachments are only uploaded to forms, and Claude doesn't read them.
+
+## How it works
+
+The extension can't talk to Claude Code directly, so a small Node program (the bridge) sits in between:
 
 ```
-Side panel  ⇄  WebSocket 127.0.0.1:8787  ⇄  Bridge (Node)  ⇄  Claude Code
+Side panel  ⇄  Bridge (Node, on your computer)  ⇄  Claude Code
     ⇅
-Content script on the page
+The page you're on
 ```
 
-## Test pages
+If you want the details, [SPEC.md](SPEC.md) explains how it's built, [REQUIREMENTS.md](REQUIREMENTS.md) covers what it's meant to do, and [extension/README.md](extension/README.md) goes through the extension code.
 
-`test-pages/` has standalone forms for trying the agent by hand. Open one in Chrome and ask the agent to fill it. `npm test` doesn't use them.
+## Try it on a fake form
 
-- `playground.html`: 35 kinds of input, each with an expected value. Click Finish for speed and accuracy results as JSON
-- `form-benchmark.html`: ordinary 3-step form, with metrics at the end
-- `modal-1.html`: one scrollable modal with dropdowns and date pickers
-- `torture-1.html`: 4-step form that is annoying on purpose: delays, odd validation, popups
+`test-pages/playground.html` has 35 kinds of input, with a score at the end.
 
-## Docs
+Open it straight from disk, open the extension, and go nuts. The agent might avoid clicking the final step, so make sure you tell him to.
 
-- [REQUIREMENTS.md](REQUIREMENTS.md): what it must do, scope, done criteria
-- [SPEC.md](SPEC.md): how it's built
+## Tests
 
-## Running
+`npm test` runs everything in headless Chrome, plus Firefox if you have it. If it can't find your browser, set the path in `CHROME` or `FIREFOX`. You can leave the bridge running while you test.
 
-1. Log in to Claude Code
-2. `npm install`, put your resume and other files (PDF, DOCX, TXT, MD) in `knowledge/`, then `npm start`
-3. Chrome → `chrome://extensions` → Developer mode → Load unpacked → `extension/`
-   - Firefox 162+ → `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → `extension/manifest.json`. Gone after a Firefox restart, load it again. It can't act on `file:` pages, so serve test pages over `http://localhost`
-4. Click the extension icon on a job page to open the panel. For local files such as `test/form.html`, in Chrome, turn on "Allow access to file URLs" in the extension's details
-5. Type something like "fill this out"
+## License
+
+[MIT](LICENSE)

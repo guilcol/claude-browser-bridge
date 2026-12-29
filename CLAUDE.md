@@ -10,7 +10,7 @@ Test with `npm test` (headless Chrome and Firefox; `CHROME` and `FIREFOX` env va
 
 When a run goes wrong, read the newest file in `logs/`. It holds personal data, so never copy it into the repo.
 
-`test-pages/` holds standalone forms for manual live runs, not used by `npm test` (list in `README.md`). `playground.html` is the benchmark: it gives a performance JSON after Finish. Never add code to the agent that targets these pages.
+`test-pages/playground.html` is the benchmark for manual live runs, not used by `npm test`: it gives a performance JSON after Finish. Never add code to the agent that targets it.
 
 ## Read first
 
@@ -28,7 +28,7 @@ When a run goes wrong, read the newest file in `logs/`. It holds personal data, 
 - No API key: strip `ANTHROPIC_API_KEY` from the session env
 - Claude gets only our page tools: `tools: []`, `settingSources: []`, bridge exits if init lists anything else
 - Same lockdown for the helper agent (SPEC §4). Main agent hears only filled/failed from `fill`, not the steps
-- Only the user submits. Enforced by the prompt only (no code guard, removed 2026-12-26)
+- Only the user submits, unless they explicitly allow Claude to in chat. Enforced by the prompt only (no code guard, removed 2026-12-26)
 - Never read or fill password fields
 - Lean towards filling: sensible guesses are fine, legal included, but always with source `guess` and listed for the user. Demographic/disability/veteran: user answer, else decline
 - Terms, consent, signatures: fill required ones, never save
