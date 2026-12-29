@@ -4,6 +4,8 @@ A browser extension that lets Claude fill out forms, click and read on any web p
 
 You open a side panel, say "fill this out", and Claude works through the page.
 
+![Claude filling out a job application from the side panel, then listing its guesses](docs/demo.gif)
+
 It works in Chrome and Firefox, and runs on your Claude Code login, so you don't need an API key.
 
 **It makes mistakes, so check the form before you send it.** Claude is told not to submit unless you say it can, but that's an instruction, not a hard lock.
