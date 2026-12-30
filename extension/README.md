@@ -7,6 +7,7 @@ MV3 extension for Chrome and Firefox. Reads and changes the page, shows the chat
 | `manifest.json` | Permissions: `sidePanel`, `scripting`, `tabs`, all URLs. `key` pins the extension id the bridge accepts as origin |
 | `background.js` | Clicking the icon opens the side panel (Firefox: toggles the sidebar) |
 | `panel.html/css/js` | Side panel. Chat UI, WebSocket to the bridge (`ws://127.0.0.1:8787`), runs `content.js` in the page |
+| `icons/` | PNGs of `docs/logo-small.svg` (16, 32, 48) and `docs/logo.svg` (128) |
 | `content.js` | Everything that touches the page: snapshot, fill, click, type, press, scroll, upload, settle |
 
 ## Flow

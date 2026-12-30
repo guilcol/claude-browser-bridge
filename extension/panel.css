@@ -539,6 +539,10 @@ body:not(.tab-context) #contextView,
   max-width: 380px;
 }
 
+#begin > img {
+  width: 96px;
+}
+
 #prompt {
   padding: 9px var(--space-2);
   resize: vertical;

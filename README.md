@@ -1,6 +1,8 @@
+<p align="center"><img src="docs/logo.svg" width="120" alt=""></p>
+
 # Claude Browser Bridge
 
-A browser extension that lets Claude fill out forms, click and read on any web page.
+A browser extension that lets your Claude subscription fill out forms, click and read on any web page.
 
 You open a side panel, say "fill this out", and Claude works through the page.
 
